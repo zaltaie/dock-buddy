@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Help and common questions
+    url: https://zaltaie.github.io/dock-buddy/support.html
+    about: How to undo a change, uninstall, get updates and more.
