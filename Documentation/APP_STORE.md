@@ -4,7 +4,7 @@ How to get Dock Buddy's store edition into App Store Connect, and what to tell A
 
 ## TestFlight in one command
 
-The app record is **Dock Buddy** (bundle ID `com.zaltaie.dockbuddy`, SKU `dockbuddy-mac`, team Z2C5J3TLV7).
+The app record is **Dock Buddy** (App Store Connect app 6844244443, bundle ID `com.zaltaie.dockbuddy`, SKU `dockbuddy-mac`, team Z2C5J3TLV7). TestFlight group **Internal** gets every build on its own.
 
 ```sh
 ./build.sh --testflight
@@ -28,19 +28,70 @@ App Privacy in App Store Connect: answer **No, we do not collect data from this 
 
 The first thing to check on a real Dock: after Apply, a folder shows in the Dock with its icon and opens. Its files are in `~/Library/Containers/<bundle id>/Data/Dock Folders`.
 
-## Notes for App Review (draft)
+## The store listing (en-US, set December 7, 2026)
 
-> Dock Buddy groups apps into folders, as on iPhone, and opens them from the menu bar or the Dock.
->
-> The app is sandboxed. The menu bar launcher and the folders work with no setup.
->
-> To show the Dock in its window and to add a folder to the Dock, the app asks the person to install a helper. This is a shell script the person saves to the app's Application Scripts folder in a standard save panel (Welcome → Continue → Install Helper, or Settings → Dock). The app runs it with NSUserUnixTask. The script has three fixed commands and takes nothing else from the app: `defaults export com.apple.dock -`, `defaults import com.apple.dock -` and `killall Dock` (after deleting the Dock's own icon cache, `com.apple.dock.iconcache` in the user cache folder, so a folder's new icon shows). The app shows where the file is (Settings → Dock → Show in Finder), and moving it to the Trash turns the feature off.
->
-> Nothing is installed without that click, nothing is downloaded, and the app works without the helper: choose Not Now on the second screen.
->
-> The app adds a folder to the Dock only when the person turns on Show in Dock for it, or applies the folders they chose in the welcome. File → Restore Previous Dock puts the Dock back.
->
-> Open at login is a switch in Settings, off by default.
+Set in App Store Connect; this is the copy to edit from. Limits: name and subtitle 30 characters, keywords 100 bytes, promotional text 170. No prices or "free" in any of them (2.3.7), and no Apple product names except "iPhone" used descriptively in the description.
+
+- **Name:** Dock Buddy: App Folders
+- **Subtitle:** Tidy your Dock with folders
+- **Keywords:** organize,organizer,launcher,menu bar,group,declutter,clean,icons,stacks,minimal,drawer,manager (words already in the name and subtitle are left out: Apple indexes them together)
+- **Promotional text** (changes without review): Tuck your apps into folders, right in your Dock or the menu bar. Drop one app on another to start a folder, and undo anything, even after your Dock updates.
+- **Categories:** Utilities, then Productivity. **Age rating:** 4+ (every answer None). **Content rights:** no third-party content. **App Privacy:** Data Not Collected (published).
+- **Support URL:** https://zaltaie.github.io/dock-buddy/support.html. **Privacy Policy URL:** https://zaltaie.github.io/dock-buddy/privacy.html. No marketing URL: the website offers the free download.
+- **Price plan (not set yet in App Store Connect):** free until February 7, 2027, then $4.99 (US base, other countries at Apple's equalized prices). Every country except China mainland, which needs an ICP filing number.
+
+The description, in full:
+
+```text
+Dock Buddy puts your apps into folders, like the ones on iPhone, right in your Dock. Your Dock gets shorter, and every app is still a click away.
+
+Your apps never move. Each folder holds links to them, so app updates keep working, and deleting a folder puts its apps back in the Dock.
+
+Start with your own Dock
+Dock Buddy looks at your Dock and sorts it into folders by kind: Web, Social, Productivity, Creativity, Developer Tools and more. You see the result before anything changes. Click a folder to leave it out, then Apply. Not Now changes nothing.
+
+Make folders the way you already know
+Drop one app on another in the Dock preview and you have a folder, named for what's in it. Drop more apps on it to add them, or drag one out to take it out. Add Apps lists the apps that fit the folder first.
+
+Open apps from the menu bar
+Click Dock Buddy in the menu bar to see your folders four across. Click one and it opens like a folder on iPhone, or type a few letters and press Return. A folder can live in the Dock, the menu bar, or both.
+
+Give each folder a look
+Glass, Paper, Graphite, Sunrise, Ocean, Mint, Grape or Lemon. Or mix your own colors and add a little grain. In the Dock, show a folder as a Folder or a Stack, and open it as a Grid, Fan or List.
+
+See every change before your Dock does
+A live copy of your Dock sits at the bottom of the window, on a plain light or dark background. Your edits show there first, and your Dock catches up a moment later. If you'd rather decide when, turn off Apply changes automatically and click Apply when you're ready.
+
+Undo anything
+Edit → Undo takes back any change, even after your Dock has updated. File → Restore Previous Dock puts the whole Dock back the way it was.
+
+Nothing leaves your Mac
+There's no account, no analytics and no ads, and this edition never connects to the internet. Your folders and settings stay on your Mac.
+
+Good to know
+To show and change your Dock, Dock Buddy asks you once to install a small helper. It's a short script you save yourself, you can read every line, and moving it to the Trash turns it off. Without it, your folders and the menu bar still work.
+
+Requires macOS 26 or later. Runs on Apple silicon and Intel.
+```
+
+## Notes for App Review
+
+App Store Connect still holds an older draft of these (its steps are in the wrong order). It saves new notes only together with the review contact's name, email and phone, so paste this when you fill those in:
+
+```text
+Dock Buddy groups apps into folders and opens them from the Dock or the menu bar.
+
+To review the main flow:
+1. Open Dock Buddy and click Continue on the welcome.
+2. Connect to Your Dock asks you to install a helper: click Install Helper… and save the file in the standard save panel. It goes to the app's own Application Scripts folder, and the app runs it with NSUserUnixTask.
+3. The next step shows this Mac's Dock sorted into folders by kind (click one to leave it out). Click Apply. The Dock restarts with the folders. File > Restore Previous Dock puts the Dock back as it was.
+
+About the helper: it's a short shell script the person installs with that click. It has three fixed commands and takes nothing else from the app: "defaults export com.apple.dock -", "defaults import com.apple.dock -" and "killall Dock" (after deleting the Dock's own icon cache, com.apple.dock.iconcache in the user cache folder, so a folder's new icon shows). Settings > Dock > Show in Finder shows the file, and moving it to the Trash turns the feature off. Nothing is installed without that click and nothing is downloaded.
+
+Without the helper (choose Not Now), the app still works: folders open from the Dock Buddy icon in the menu bar.
+
+Dock Buddy adds a folder to the Dock only when the person applies the folders they chose, or turns on Show in Dock for a folder. Open at login is a switch in Settings, off by default. The app makes no network connections and collects no data.
+```
 
 ## If App Review refuses the helper
 
