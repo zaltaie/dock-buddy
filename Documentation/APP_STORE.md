@@ -38,7 +38,7 @@ Set in App Store Connect; this is the copy to edit from. Limits: name and subtit
 - **Promotional text** (changes without review): Tuck your apps into folders, right in your Dock or the menu bar. Drop one app on another to start a folder, and undo anything, even after your Dock updates.
 - **Categories:** Utilities, then Productivity. **Age rating:** 4+ (every answer None). **Content rights:** no third-party content. **App Privacy:** Data Not Collected (published).
 - **Support URL:** https://zaltaie.github.io/dock-buddy/support.html. **Privacy Policy URL:** https://zaltaie.github.io/dock-buddy/privacy.html. No marketing URL: the website offers the free download.
-- **Price plan (not set yet in App Store Connect):** free until February 7, 2027, then $4.99 (US base, other countries at Apple's equalized prices). Every country except China mainland, which needs an ICP filing number.
+- **Price (set):** free until February 7, 2027, then $4.99 (US base; Apple sets the rest, e.g. CA$6.99, £4.99, €5.99, ¥800). Available in 174 countries and any new ones; not China mainland, which needs an ICP filing number.
 
 The description, in full:
 
