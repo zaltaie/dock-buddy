@@ -6,6 +6,10 @@
 #   ./build.sh --testflight  archive the Mac App Store edition with Xcode and upload it to App Store
 #                          Connect for TestFlight (signs with the account in Xcode → Settings → Accounts).
 #                          Raise CURRENT_PROJECT_VERSION in Resources/Version.xcconfig first.
+#   ./build.sh --dmg       build/Dock-Buddy.dmg to share: the full edition (no sandbox, no helper),
+#                          signed with the team's Developer ID and notarized by Apple, so it opens on
+#                          any Mac with macOS 26 without a warning. Publish it with
+#                          gh release create v<version> build/Dock-Buddy.dmg
 #
 # The store edition reads these from the environment:
 #   BUNDLE_ID        the app's identifier in App Store Connect (default: the one in Info.plist)
@@ -16,12 +20,13 @@
 set -euo pipefail
 cd "${0:A:h}"
 
-STORE=0; INSTALL=0; TESTFLIGHT=0
+STORE=0; INSTALL=0; TESTFLIGHT=0; DMG=0
 for arg in "$@"; do
   case "$arg" in
     --store) STORE=1 ;;
     --install) INSTALL=1 ;;
     --testflight) TESTFLIGHT=1 ;;
+    --dmg) DMG=1 ;;
     *) echo "Unknown option $arg" >&2; exit 1 ;;
   esac
 done
@@ -42,6 +47,37 @@ if (( TESTFLIGHT )); then
   xcodebuild -exportArchive -archivePath "$ARCHIVE" -exportOptionsPlist Resources/ExportOptions.plist \
     -exportPath build/export -allowProvisioningUpdates
   echo "Uploaded Dock Buddy $VERSION ($BUILD). It shows in TestFlight once App Store Connect has processed it."
+  exit 0
+fi
+
+if (( DMG )); then
+  # The same Xcode project, minus the App Sandbox: this edition writes the Dock's settings itself.
+  command -v xcodegen >/dev/null || { echo "Needs XcodeGen: brew install xcodegen" >&2; exit 1; }
+  xcodegen generate --quiet
+  ARCHIVE="build/DockBuddy-$VERSION-$BUILD-direct.xcarchive"
+  rm -rf "$ARCHIVE" build/direct build/notarized build/dmg
+  xcodebuild -project DockBuddy.xcodeproj -scheme DockBuddy -configuration Release \
+    -destination 'generic/platform=macOS' -archivePath "$ARCHIVE" -allowProvisioningUpdates -quiet archive \
+    CODE_SIGN_ENTITLEMENTS="" ENABLE_APP_SANDBOX=NO
+  # Xcode signs it with Developer ID (it makes the certificate if it's missing, using the account in
+  # Xcode → Settings → Accounts) and sends it to Apple's notary service.
+  xcodebuild -exportArchive -archivePath "$ARCHIVE" -exportOptionsPlist Resources/ExportOptions-DeveloperID.plist \
+    -exportPath build/direct -allowProvisioningUpdates
+  echo "Waiting for Apple to notarize it (usually a few minutes)…"
+  for try in {1..60}; do
+    xcodebuild -exportNotarizedApp -archivePath "$ARCHIVE" -exportPath build/notarized >/dev/null 2>&1 && break
+    (( try == 60 )) && { echo "Not notarized after 30 minutes. Check Xcode → Window → Organizer." >&2; exit 1; }
+    sleep 30
+  done
+  NOTARIZED="build/notarized/Dock Buddy.app"
+  xcrun stapler validate "$NOTARIZED"
+  spctl --assess --type execute "$NOTARIZED"
+  # The app and a link to Applications, to drag it onto.
+  mkdir -p build/dmg
+  cp -R "$NOTARIZED" build/dmg/
+  ln -s /Applications build/dmg/Applications
+  hdiutil create -volname "Dock Buddy" -srcfolder build/dmg -fs HFS+ -format ULFO -ov build/Dock-Buddy.dmg >/dev/null
+  echo "Built build/Dock-Buddy.dmg (Dock Buddy $VERSION, notarized)"
   exit 0
 fi
 

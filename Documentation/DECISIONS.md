@@ -1,5 +1,14 @@
 # Decisions
 
+## 2026-12-07: A public download
+
+The owner: "set it up to be public and viewable, easy download link and instructions".
+
+- **Public on GitHub** (github.com/zaltaie/dock-buddy). The README opens with one Download link that always points at the latest release's `Dock-Buddy.dmg`, a screenshot that follows the reader's light or dark mode, and four install steps, then how to undo and uninstall.
+- **The download is the full edition**: no App Sandbox and no helper, signed with Developer ID and notarized by Apple, so it opens without a warning (`./build.sh --dmg`). The Mac App Store edition stays for TestFlight and the store. Both use `com.zaltaie.dockbuddy`.
+- **Screenshots use a demo Dock** of Apple's own apps in test mode, so no one's own Dock is published.
+- **No license file yet**: all rights reserved until the owner picks one.
+
 ## 2026-12-07: A plain background behind the Dock preview, and TestFlight
 
 The owner: "remove the gradient from below, just display it as is, with dark or light background, set it so easy to customize … build it and set it up so its built within my apple connect so i can test it out".

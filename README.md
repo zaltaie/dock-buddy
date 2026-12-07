@@ -1,8 +1,40 @@
+<img src="Documentation/AppIcon.png" width="96" alt="Dock Buddy icon">
+
 # Dock Buddy
 
-iOS-style app folders for the macOS Dock. A small SwiftUI app (macOS 26+). Formerly Dock Folders; your folders still live in `~/Dock Folders`.
+Folders for your Mac's Dock. Tuck your apps into folders and give your Dock room to breathe.
 
-- **Welcome in three clicks**: meet Buddy, see your own Dock tidied into folders by kind (click one to leave it out, pick a look), apply. Not Now changes nothing. Help → Show Welcome runs it again.
+### [⬇ Download Dock Buddy for Mac](https://github.com/zaltaie/dock-buddy/releases/latest/download/Dock-Buddy.dmg)
+
+Free. macOS 26 or later, Apple silicon and Intel. Signed and notarized by Apple. Collects no data.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="Documentation/Screenshot-dark.png">
+  <img src="Documentation/Screenshot-light.png" alt="Dock Buddy: a Work folder with Calendar, Mail, Notes and Reminders, and a preview of the Dock with three folders at the bottom of the window">
+</picture>
+
+## Install
+
+1. Click **Download Dock Buddy for Mac** above.
+2. Open **Dock-Buddy.dmg** from your Downloads and drag **Dock Buddy** onto the **Applications** folder.
+3. Open Dock Buddy from Applications (or Spotlight: ⌘Space, type "Dock Buddy").
+4. Click **Continue**. Dock Buddy sorts the apps in your Dock into folders by kind. Click a folder to leave it out, then click **Apply**. Your Dock updates.
+
+That's it. Click Buddy in the menu bar to open your folders from anywhere.
+
+**To undo**, choose File → Restore Previous Dock. **To uninstall**, delete each folder in Dock Buddy (its apps go back to your Dock), quit Dock Buddy, and move it from Applications to the Trash.
+
+## Using it
+
+- **Make a folder**: drag one app onto another in the Dock at the bottom of the window, or click New Folder (⌘N).
+- **Add apps**: drag them in from Finder or the Dock, or click Add Apps (⇧⌘A). **Take one out**: drag it onto the Dock below, or right-click it → Remove from Folder.
+- **Change a folder's look**: click its big icon, or pick a color under Look.
+- **Light or dark Dock preview**: click the round button at the right end of the Dock, or right-click the Dock.
+- **Changed your mind?** Edit → Undo takes back any change, even after your Dock updated.
+
+## Everything it does
+
+- **Welcome in two clicks**: meet Buddy, see your own Dock tidied into folders by kind (click one to leave it out), apply. Not Now changes nothing. Help → Show Welcome runs it again.
 - **In the menu bar too**: click Buddy in the menu bar for your folders, four across like an iOS Home Screen. Click one and it opens as an iOS folder does: its name over a rounded sheet in the folder's own look, apps three across, nine to a page (swipe, or click a dot, for the next). Or type a few letters and press Return. Each folder has Show in Dock and Show in menu bar, so a folder can live in either or both; a menu-bar-only folder still hides its apps' Dock icons. With a folder in the menu bar, Dock Buddy keeps running there (without a Dock icon of its own) after you close its window. Settings → Menu Bar: every folder in or out, the icon (Buddy, Grid, Folder), app size, Open at login.
 - **Live Dock** at the bottom of the window, drawn from the Dock's own settings on a plain background: Automatic (follows light and dark mode), Light or Dark. Change it with the round button at the Dock's right edge, by right-clicking the band, or in Settings → Dock Preview. It previews every edit before you apply it.
 - **Drop an app on another** in that Dock to make a folder (named by category, as iOS does). Drop apps on a folder to add them. Right-click an app for New Folder or Add to Folder.
@@ -28,6 +60,8 @@ Icons an app hides are remembered in `~/Dock Folders/.dockfolders.json`, and `~/
 ./build.sh            # build/Dock Buddy.app (compiles the icon with actool)
 ./build.sh --install  # and copy to /Applications
 ./build.sh --testflight  # archive the store edition with Xcode, sign it and upload it to TestFlight
+./build.sh --dmg      # build/Dock-Buddy.dmg: the full edition, Developer ID signed and notarized, to share
+gh release create v1.0 build/Dock-Buddy.dmg  # publish it (the Download link always points at the latest release)
 swift test            # plan tests on a made-up Dock, incl. a random-edit test; your Dock is never read or written
 ```
 
