@@ -32,9 +32,9 @@ The first thing to check on a real Dock: after Apply, a folder shows in the Dock
 
 Set in App Store Connect; this is the copy to edit from. Limits: name and subtitle 30 characters, keywords 100 bytes, promotional text 170. No prices or "free" in any of them (2.3.7), and no Apple product names except "iPhone" used descriptively in the description.
 
-- **Name:** Dock Buddy: App Folders
-- **Subtitle:** Tidy your Dock with folders
-- **Keywords:** organize,organizer,launcher,menu bar,group,declutter,clean,icons,stacks,minimal,drawer,manager (words already in the name and subtitle are left out: Apple indexes them together)
+- **Name:** Dock Buddy: Folders for Dock ("Folders for your Dock" is 33 characters; it stays as the first screenshot's headline)
+- **Subtitle:** Your apps, neatly organized
+- **Keywords:** organize,tidy,organizer,launcher,menu bar,group,declutter,clean,icons,stacks,minimal,manager,space (words already in the name and subtitle are left out: Apple indexes them together)
 - **Promotional text** (changes without review): Tuck your apps into folders, right in your Dock or the menu bar. Drop one app on another to start a folder, and undo anything, even after your Dock updates.
 - **Categories:** Utilities, then Productivity. **Age rating:** 4+ (every answer None). **Content rights:** no third-party content. **App Privacy:** Data Not Collected (published).
 - **Support URL:** https://zaltaie.github.io/dock-buddy/support.html. **Privacy Policy URL:** https://zaltaie.github.io/dock-buddy/privacy.html. No marketing URL: the website offers the free download.
