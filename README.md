@@ -8,6 +8,8 @@ Folders for your Mac's Dock. Tuck your apps into folders and give your Dock room
 
 Free. macOS 26 or later, Apple silicon and Intel. Signed and notarized by Apple. Collects no data.
 
+Website: **[dock-buddy.pages.dev](https://dock-buddy.pages.dev)** · [Support](https://dock-buddy.pages.dev/support) · [Privacy](https://dock-buddy.pages.dev/privacy)
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="Documentation/Screenshot-dark.png">
   <img src="Documentation/Screenshot-light.png" alt="Dock Buddy: a Work folder with Calendar, Mail, Notes and Reminders, and a preview of the Dock with three folders at the bottom of the window">

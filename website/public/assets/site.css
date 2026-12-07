@@ -1,0 +1,715 @@
+/* Dock Buddy website.
+   No trackers, no cookies, nothing loaded from other hosts. One self-hosted font (Archivo, OFL)
+   for the big type; everything else uses the Mac's own font.
+
+   Colors are roles. Orange means "Dock Buddy / do this": buttons, the CTA band, the big
+   counter. Text on orange is always ink (6.4:1), never white. */
+
+@font-face {
+  font-family: "Archivo";
+  src: url("fonts/archivo.woff2") format("woff2");
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light dark;
+
+  --bg: #ffffff;
+  --bg-2: #f3f3f5;
+  --ink: #141414;
+  --ink-2: #5a5a5f;          /* 6.6:1 on --bg */
+  --ink-3: #76767c;          /* 4.6:1 on --bg: small print only */
+  --line: rgba(0, 0, 0, 0.1);
+
+  --orange: #ff6a21;         /* the icon's orange: button and band fill */
+  --orange-hover: #ff7d3d;
+  --on-orange: #141414;      /* 6.4:1 on --orange */
+  --orange-ink: #e4520a;     /* orange as big text on --bg: 3.6:1, display sizes only */
+  --ring: #e4520a;
+
+  /* The demo Dock: frosted glass on a plain desktop, as in the app's own preview */
+  --desk: #ffffff;
+  --dock-fill: rgba(246, 246, 248, 0.78);
+  --dock-edge: rgba(0, 0, 0, 0.08);
+  --dock-shadow: 0 10px 40px rgba(0, 0, 0, 0.12), 0 1px 3px rgba(0, 0, 0, 0.08);
+  --tile-fill: rgba(232, 232, 236, 0.95);
+  --tile-edge: rgba(0, 0, 0, 0.06);
+  --sheet-fill: rgba(250, 250, 252, 0.92);
+
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+  --display: "Archivo", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+
+  --page: 1180px;
+  --read: 680px;
+  --gutter: clamp(16px, 4vw, 40px);
+  --nav-h: 60px;
+
+  --fast: 120ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0b0b0c;
+    --bg-2: #18181a;
+    --ink: #f2f2f3;
+    --ink-2: #a6a6ad;        /* 8.4:1 on --bg */
+    --ink-3: #8c8c93;        /* 6.0:1 on --bg */
+    --line: rgba(255, 255, 255, 0.12);
+
+    --orange-ink: #ff7a3a;   /* 7.9:1 on --bg */
+    --ring: #ff7a3a;
+
+    --desk: #0b0b0c;
+    --dock-fill: rgba(44, 44, 48, 0.72);
+    --dock-edge: rgba(255, 255, 255, 0.12);
+    --dock-shadow: 0 10px 40px rgba(0, 0, 0, 0.5), 0 1px 3px rgba(0, 0, 0, 0.4);
+    --tile-fill: rgba(78, 78, 84, 0.9);
+    --tile-edge: rgba(255, 255, 255, 0.08);
+    --sheet-fill: rgba(36, 36, 40, 0.92);
+  }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  scroll-padding-top: calc(var(--nav-h) + 16px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 17px/1.5 var(--font);
+  letter-spacing: -0.011em;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+img, svg { display: block; max-width: 100%; }
+h1, h2, h3, p, ol, ul, dl, dd, figure { margin: 0; }
+ol[role="list"], ul[role="list"] { list-style: none; padding: 0; }
+
+a { color: inherit; text-underline-offset: 0.18em; text-decoration-thickness: 1px; }
+a:hover { text-decoration-color: var(--orange-ink); }
+
+:focus-visible {
+  outline: 3px solid var(--ring);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+code, kbd {
+  font-family: var(--mono);
+  font-size: 0.86em;
+  background: var(--bg-2);
+  border-radius: 5px;
+  padding: 0.08em 0.36em;
+}
+
+.wrap {
+  width: 100%;
+  max-width: calc(var(--page) + 2 * var(--gutter));
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+.visually-hidden {
+  position: absolute !important;
+  width: 1px; height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.skip {
+  position: absolute;
+  left: 12px; top: -60px;
+  z-index: 100;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--ink);
+  color: var(--bg);
+  font-weight: 600;
+  text-decoration: none;
+}
+.skip:focus { top: 12px; }
+
+/* ---------- Type ---------- */
+
+.display {
+  font-family: var(--display);
+  font-stretch: 72%;
+  font-weight: 800;
+  letter-spacing: -0.018em;
+  line-height: 0.92;
+  text-wrap: balance;
+}
+
+.label {
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.4;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+/* ---------- Buttons ---------- */
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 0 24px 0 20px;
+  border-radius: 999px;
+  background: var(--orange);
+  color: var(--on-orange);
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color var(--fast) var(--ease-out), transform 90ms var(--ease-out);
+}
+.button:hover { background: var(--orange-hover); }
+.button:active { transform: scale(0.97); }
+.button svg { width: 22px; height: 22px; flex: none; }
+
+.button--small {
+  min-height: 36px;
+  padding: 0 16px 0 13px;
+  gap: 7px;
+  font-size: 15px;
+}
+.button--small svg { width: 17px; height: 17px; }
+
+.button--ink { background: var(--on-orange); color: #fff; }
+.button--ink:hover { background: #2a2a2a; }
+
+.textlink {
+  font-weight: 600;
+  text-decoration: none;
+  color: var(--ink);
+}
+.textlink:hover { text-decoration: underline; text-decoration-color: var(--orange-ink); }
+.textlink span { display: inline-block; transition: transform var(--fast) var(--ease-out); }
+.textlink:hover span { transform: translateX(3px); }
+
+/* ---------- Nav ---------- */
+
+.nav {
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 50;
+  height: var(--nav-h);
+  background: color-mix(in srgb, var(--bg) 78%, transparent);
+  -webkit-backdrop-filter: saturate(1.6) blur(18px);
+  backdrop-filter: saturate(1.6) blur(18px);
+  border-bottom: 1px solid transparent;
+  transition: border-color 200ms var(--ease-out);
+}
+.nav.is-scrolled { border-bottom-color: var(--line); }
+
+.nav .wrap {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 28px;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-right: auto;
+  font-weight: 700;
+  font-size: 17px;
+  letter-spacing: -0.02em;
+  text-decoration: none;
+}
+.brand img { width: 30px; height: 30px; }
+
+.nav-links {
+  display: flex;
+  gap: 24px;
+  font-size: 15px;
+}
+.nav-links a { text-decoration: none; color: var(--ink-2); transition: color var(--fast) var(--ease-out); }
+.nav-links a:hover { color: var(--ink); }
+
+@media (max-width: 640px) {
+  .nav .wrap { gap: 18px; }
+  .nav-links .wide { display: none; }
+}
+
+/* ---------- The story: a full Dock tidies itself as you scroll ---------- */
+
+.story {
+  position: relative;
+  height: 340vh;
+  height: 340svh;
+  background: var(--desk);
+}
+
+.story-pin {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100svh;
+  overflow: hidden;
+}
+
+.hero {
+  position: relative;
+  z-index: 2;
+  padding-top: calc(var(--nav-h) + clamp(16px, 5vh, 56px));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 24px;
+}
+
+.hero h1 {
+  font-size: clamp(46px, min(8.2vw, 12.5vh), 124px);
+  max-width: 9.5em;
+}
+
+.hero .lede {
+  margin-top: clamp(14px, 2.4vh, 24px);
+  max-width: 30em;
+  font-size: clamp(17px, 1.5vw, 20px);
+  line-height: 1.45;
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+
+.hero .actions {
+  margin-top: clamp(18px, 3vh, 32px);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 22px;
+}
+
+.hero .facts { margin-top: clamp(12px, 2vh, 18px); }
+
+.count {
+  text-align: right;
+  padding-top: 4px;
+  transition: opacity 240ms var(--ease-out);
+}
+.count[data-hidden] { opacity: 0; }
+
+.count-number {
+  display: block;
+  font-family: var(--display);
+  font-stretch: 62%;
+  font-weight: 800;
+  font-size: clamp(96px, min(20vw, 30vh), 300px);
+  line-height: 0.8;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  color: var(--orange-ink);
+}
+.count .label { display: block; margin-top: 10px; }
+
+/* The stage holds the Dock and the flying icons; dock.js positions everything in it. */
+.stage {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.dock {
+  position: absolute;
+  left: 0; top: 0;
+  border-radius: 22px;
+  background: var(--dock-fill);
+  border: 1px solid var(--dock-edge);
+  box-shadow: var(--dock-shadow);
+  -webkit-backdrop-filter: blur(24px) saturate(1.5);
+  backdrop-filter: blur(24px) saturate(1.5);
+  will-change: transform, width;
+}
+
+.dock-divider {
+  position: absolute;
+  left: 0; top: 0;
+  width: 1px;
+  background: var(--dock-edge);
+}
+
+.app, .folder, .trash {
+  position: absolute;
+  left: 0; top: 0;
+  transform-origin: 50% 50%;
+  will-change: transform;
+}
+
+.app picture, .app img, .trash img { display: block; width: 100%; height: 100%; }
+.app img, .trash img { -webkit-user-drag: none; user-select: none; }
+
+/* Notification badges sit on the icon's top-right corner, inside its transparent margin */
+.badge {
+  position: absolute;
+  top: 0;
+  right: -2%;
+  min-width: 34%;
+  height: 34%;
+  padding: 0 8%;
+  border-radius: 999px;
+  background: #ff3b30;
+  color: #fff;
+  font: 700 calc(var(--s) * 0.2) / 1 var(--font);
+  display: grid;
+  place-items: center;
+  box-shadow: 0 0 0 2px var(--dock-fill);
+}
+
+/* A Dock Buddy folder: a frosted tile with its apps three across, drawn inside the same margin */
+.folder::before {
+  content: "";
+  position: absolute;
+  inset: 6.25%;
+  border-radius: 23%;
+  background: var(--tile-fill);
+  border: 1px solid var(--tile-edge);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+}
+
+.tip {
+  position: absolute;
+  left: 0; top: 0;
+  padding: 5px 11px;
+  border-radius: 8px;
+  background: var(--sheet-fill);
+  border: 1px solid var(--dock-edge);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  opacity: 0;
+}
+
+/* The grid that opens above a folder, as the Dock's own grid does */
+.sheet {
+  position: absolute;
+  left: 0; top: 0;
+  border-radius: 20px;
+  background: var(--sheet-fill);
+  border: 1px solid var(--dock-edge);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.18), 0 2px 6px rgba(0, 0, 0, 0.08);
+  -webkit-backdrop-filter: blur(30px) saturate(1.6);
+  backdrop-filter: blur(30px) saturate(1.6);
+  opacity: 0;
+  transform-origin: 50% 100%;
+}
+.sheet-title {
+  position: absolute;
+  left: 0; right: 0;
+  text-align: center;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.sheet-name {
+  position: absolute;
+  text-align: center;
+  font-size: 12px;
+  line-height: 1.2;
+  color: var(--ink-2);
+  white-space: nowrap;
+  opacity: 0;
+}
+
+.captions {
+  position: absolute;
+  z-index: 4;
+  left: 0; right: 0;
+  margin: 0;
+  text-align: center;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink-2);
+  pointer-events: none;
+}
+.captions span {
+  position: absolute;
+  left: 0; right: 0;
+  padding-inline: var(--gutter);
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out);
+}
+.captions span[data-on] { opacity: 1; transform: none; }
+.captions .hint::after {
+  content: "";
+  display: inline-block;
+  width: 7px; height: 7px;
+  margin-left: 8px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: translateY(-3px) rotate(45deg);
+}
+
+@media (max-width: 760px) {
+  .hero { grid-template-columns: 1fr; gap: 0; }
+  .hero h1 { font-size: clamp(42px, min(12.5vw, 8.5vh), 64px); }
+  .count {
+    text-align: left;
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    margin-top: clamp(10px, 2.5vh, 24px);
+  }
+  .count-number { font-size: clamp(64px, 11vh, 120px); }
+  .count .label { margin-top: 0; }
+  .captions { font-size: 14px; }
+}
+
+@media (max-height: 640px) and (max-width: 760px) {
+  .hero .lede { display: none; }
+}
+
+/* Without the animation (reduced motion, or no script), the story is one screen */
+.story.is-still { height: auto; }
+.story.is-still .story-pin { position: relative; height: 100vh; height: 100svh; min-height: 560px; }
+.no-js .stage, .no-js .captions { display: none; }
+.no-js .count { display: none; }
+
+/* ---------- Sections ---------- */
+
+.section {
+  padding-block: clamp(72px, 11vw, 140px);
+}
+.section + .section { border-top: 1px solid var(--line); }
+
+.section-head {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 24px 48px;
+  align-items: end;
+  margin-bottom: clamp(36px, 5vw, 64px);
+}
+.section-head h2 { font-size: clamp(40px, 5.6vw, 76px); }
+.section-head p { color: var(--ink-2); max-width: 34em; text-wrap: pretty; }
+
+@media (max-width: 760px) {
+  .section-head { grid-template-columns: 1fr; }
+}
+
+.section-title {
+  font-size: clamp(40px, 5.6vw, 76px);
+  margin-bottom: clamp(32px, 5vw, 56px);
+}
+
+/* How it works: three steps */
+.steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 32px;
+  counter-reset: step;
+}
+.steps li {
+  border-top: 2px solid var(--ink);
+  padding-top: 18px;
+}
+.step-number {
+  display: block;
+  font-family: var(--display);
+  font-stretch: 62%;
+  font-weight: 800;
+  font-size: clamp(56px, 6vw, 80px);
+  line-height: 0.85;
+  color: var(--orange-ink);
+}
+.steps h3 {
+  margin-top: 14px;
+  font-size: 22px;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+.steps p { margin-top: 8px; color: var(--ink-2); text-wrap: pretty; }
+
+@media (max-width: 760px) {
+  .steps { grid-template-columns: 1fr; gap: 28px; }
+}
+
+.shot {
+  margin-top: clamp(48px, 7vw, 88px);
+}
+.shot img {
+  width: 100%;
+  height: auto;
+  border-radius: 12px;
+  filter: drop-shadow(0 30px 50px rgba(0, 0, 0, 0.16));
+}
+.shot figcaption {
+  margin-top: 18px;
+  font-size: 15px;
+  color: var(--ink-3);
+  text-align: center;
+  text-wrap: balance;
+}
+
+/* Safe to try: three short points, no cards */
+.points {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 32px;
+}
+.points svg { width: 30px; height: 30px; color: var(--orange-ink); }
+.points h3 { margin-top: 14px; font-size: 22px; line-height: 1.2; letter-spacing: -0.02em; }
+.points p { margin-top: 6px; color: var(--ink-2); text-wrap: pretty; }
+
+@media (max-width: 760px) {
+  .points { grid-template-columns: 1fr; gap: 28px; }
+}
+
+/* FAQ */
+.faq-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 32px 48px;
+  align-items: start;
+}
+.faq-layout .section-head { display: block; margin: 0; position: sticky; top: calc(var(--nav-h) + 32px); }
+.faq-layout .section-head .textlink { display: inline-block; margin-top: 20px; }
+
+@media (max-width: 860px) {
+  .faq-layout { grid-template-columns: 1fr; }
+  .faq-layout .section-head { position: static; }
+}
+
+.faq { border-bottom: 1px solid var(--line); }
+.faq details { border-top: 1px solid var(--line); }
+.faq summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 20px 0;
+  font-size: 18px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary::after {
+  content: "";
+  flex: none;
+  width: 22px; height: 22px;
+  border-radius: 50%;
+  background:
+    linear-gradient(currentColor, currentColor) center / 10px 2px no-repeat,
+    linear-gradient(currentColor, currentColor) center / 2px 10px no-repeat,
+    var(--bg-2);
+  transition: transform 200ms var(--ease-out);
+}
+.faq details[open] summary::after { transform: rotate(45deg); }
+.faq summary:hover { color: var(--orange-ink); }
+.faq .answer {
+  padding: 0 44px 24px 0;
+  color: var(--ink-2);
+}
+.faq .answer > * + * { margin-top: 10px; }
+.faq .answer ol { padding-left: 1.3em; }
+.faq .answer strong { color: var(--ink); font-weight: 600; }
+
+/* The call to action: the one full-color moment */
+.cta {
+  background: var(--orange);
+  color: var(--on-orange);
+  padding-block: clamp(80px, 12vw, 160px);
+  overflow: hidden;
+}
+.cta .wrap {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 40px;
+}
+.cta h2 { font-size: clamp(64px, 11vw, 168px); line-height: 0.86; }
+.cta .cta-side { display: grid; justify-items: start; gap: 16px; padding-bottom: 10px; }
+.cta .cta-side p { font-weight: 600; }
+.cta .label { color: var(--on-orange); opacity: 0.8; }
+.cta :focus-visible { outline-color: var(--on-orange); }
+
+@media (max-width: 760px) {
+  .cta .wrap { grid-template-columns: 1fr; }
+}
+
+/* Footer */
+.footer {
+  padding-block: 40px 56px;
+  font-size: 15px;
+  color: var(--ink-2);
+}
+.footer .wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px 32px;
+}
+.footer ul { display: flex; flex-wrap: wrap; gap: 8px 24px; }
+.footer a { text-decoration: none; }
+.footer a:hover { color: var(--ink); text-decoration: underline; }
+.footer .brand { margin: 0; color: var(--ink); font-size: 15px; }
+.footer .brand img { width: 24px; height: 24px; }
+
+/* ---------- Plain pages: privacy, support, 404 ---------- */
+
+.doc {
+  max-width: calc(var(--read) + 2 * var(--gutter));
+  margin-inline: auto;
+  padding: calc(var(--nav-h) + clamp(40px, 8vw, 96px)) var(--gutter) clamp(64px, 10vw, 120px);
+}
+.doc h1 { font-size: clamp(48px, 8vw, 88px); }
+.doc .meta { margin-top: 16px; }
+.doc h2 {
+  margin-top: 48px;
+  font-size: 22px;
+  letter-spacing: -0.02em;
+}
+.doc p, .doc ul, .doc ol { margin-top: 14px; color: var(--ink-2); }
+.doc ul, .doc ol { padding-left: 1.3em; }
+.doc li + li { margin-top: 8px; }
+.doc strong { color: var(--ink); font-weight: 600; }
+.doc .big {
+  margin-top: 28px;
+  font-size: clamp(22px, 3vw, 28px);
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  font-weight: 650;
+  color: var(--ink);
+}
+.doc .button { margin-top: 28px; }
+.doc .faq { margin-top: 20px; }
+.doc .note { font-size: 15px; color: var(--ink-3); }
+.doc hr { margin: 56px 0 0; border: 0; border-top: 1px solid var(--line); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
+/* Hero text steps back while the open folder covers it (dock.js) */
+.hero h1, .hero .lede, .hero .actions, .hero .facts { transition: opacity 240ms var(--ease-out); }
+.hero [data-dim] { opacity: 0.1; }
