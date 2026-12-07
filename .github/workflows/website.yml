@@ -26,6 +26,9 @@ jobs:
     # Pull requests from forks don't get the secrets, so they don't deploy
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
+    env:
+      # Secrets can't be read in a step's `if`, so note here whether the token is set
+      HAS_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
     steps:
       - uses: actions/checkout@v7
 
@@ -41,8 +44,15 @@ jobs:
           done
           exit $missing
 
+      - name: Explain a skipped deploy
+        if: env.HAS_TOKEN != 'true'
+        run: |
+          echo "::warning::Not deployed: add the CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID repository secrets (website/README.md → Setup)."
+          echo "### Not deployed: the Cloudflare secrets aren't set yet (website/README.md → Setup)" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Deploy to Cloudflare Pages
         id: deploy
+        if: env.HAS_TOKEN == 'true'
         uses: cloudflare/wrangler-action@v4
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -52,6 +62,7 @@ jobs:
           command: pages deploy website/public --project-name=dock-buddy --branch=${{ github.head_ref || github.ref_name }} --commit-hash=${{ github.sha }}
 
       - name: Summary
+        if: env.HAS_TOKEN == 'true'
         run: |
           echo "### Website deployed" >> "$GITHUB_STEP_SUMMARY"
           echo "${{ steps.deploy.outputs.deployment-url }}" >> "$GITHUB_STEP_SUMMARY"

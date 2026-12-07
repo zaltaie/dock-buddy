@@ -50,7 +50,10 @@ Set in App Store Connect (Dock Buddy, app 6844244443):
 ## Setup (done once, December 7, 2026)
 
 - Cloudflare Pages project `dock-buddy`, production branch `main`. Created as a classic Pages project (`wrangler pages project create … --force`) so it keeps the `pages.dev` address; new Wrangler versions would otherwise make a Worker instead.
-- GitHub repository secrets: `CLOUDFLARE_API_TOKEN` (a Cloudflare API token with **Account → Cloudflare Pages → Edit**) and `CLOUDFLARE_ACCOUNT_ID`.
+- GitHub repository secrets, set once (until they're set, the workflow checks the pages and skips the deploy):
+  1. Make a token at https://dash.cloudflare.com/profile/api-tokens → Create Token → Custom token, with the permission **Account · Cloudflare Pages · Edit**.
+  2. `gh secret set CLOUDFLARE_API_TOKEN -R zaltaie/dock-buddy` and paste it.
+  3. `gh secret set CLOUDFLARE_ACCOUNT_ID -R zaltaie/dock-buddy --body 49fa1b7cd58708d8fdc9ddc18961543b`
 - The old GitHub Pages addresses (`docs/`) forward here, so links to `zaltaie.github.io/dock-buddy` keep working.
 - A custom domain can be added in the Cloudflare dashboard: Workers & Pages → dock-buddy → Custom domains. Then update the addresses in the `<head>` of each page, `robots.txt`, `sitemap.xml` and App Store Connect.
 
