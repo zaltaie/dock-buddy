@@ -1,0 +1,53 @@
+name: Report a problem
+description: Something in Dock Buddy doesn't work as it should.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues are public, so leave out anything private. To take back a change now, choose Edit → Undo, or File → Restore Previous Dock.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: And what you expected instead. A screenshot helps; drag it into this box.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to make it happen
+      description: What you did, one step per line, so it can be tried on another Mac.
+      placeholder: |
+        1. Open Dock Buddy
+        2. Drag Notes onto the Work folder
+        3. The Dock shows Notes twice
+    validations:
+      required: false
+  - type: input
+    id: macos-version
+    attributes:
+      label: macOS version
+      description: Apple menu → About This Mac.
+      placeholder: macOS 26.1
+    validations:
+      required: true
+  - type: input
+    id: app-version
+    attributes:
+      label: Dock Buddy version
+      description: Dock Buddy → About Dock Buddy.
+      placeholder: "1.0 (1)"
+    validations:
+      required: true
+  - type: dropdown
+    id: edition
+    attributes:
+      label: Edition
+      description: Where your copy of Dock Buddy came from.
+      options:
+        - Downloaded from the website
+        - Mac App Store
+        - Built from source
+    validations:
+      required: true

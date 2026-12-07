@@ -1,0 +1,17 @@
+name: Suggest an idea
+description: Something you'd like Dock Buddy to do.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like Dock Buddy to do?
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: How would it help you?
+      description: What you're trying to do, and what you do today instead.
+    validations:
+      required: false

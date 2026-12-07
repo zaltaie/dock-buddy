@@ -1,0 +1,14 @@
+name: Ask a question
+description: How something works, or anything else about Dock Buddy.
+labels: ["question"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Common questions are answered on the [support page](https://zaltaie.github.io/dock-buddy/support.html). Issues are public, so leave out anything private.
+  - type: textarea
+    id: question
+    attributes:
+      label: Your question
+    validations:
+      required: true
