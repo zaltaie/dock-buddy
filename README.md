@@ -60,10 +60,14 @@ Icons an app hides are remembered in `~/Dock Folders/.dockfolders.json`, and `~/
 ./build.sh            # build/Dock Buddy.app (compiles the icon with actool)
 ./build.sh --install  # and copy to /Applications
 ./build.sh --testflight  # archive the store edition with Xcode, sign it and upload it to TestFlight
-./build.sh --dmg      # build/Dock-Buddy.dmg: the full edition, Developer ID signed and notarized, to share
-gh release create v1.0 build/Dock-Buddy.dmg  # publish it (the Download link always points at the latest release)
+./build.sh --dmg      # build/Dock-Buddy.dmg: the edition people download, Developer ID signed and notarized
+./build.sh --release  # publish it as a GitHub release, with the signed feed every copy checks for updates
 swift test            # plan tests on a made-up Dock, incl. a random-edit test; your Dock is never read or written
 ```
+
+Releasing a new version, step by step: `Documentation/RELEASING.md`. Launch checklist: `Documentation/LAUNCH.md`.
+
+The downloaded edition (Xcode target `DockBuddyDirect`) updates itself with [Sparkle](https://sparkle-project.org): once a day it reads `appcast.xml` from the latest release, and installs only updates signed with the key in `Resources/Updates.plist`. Settings → Updates turns it off. The Mac App Store edition and plain `./build.sh` copies have no updater.
 
 ### Mac App Store edition
 
@@ -90,4 +94,4 @@ The Dock settings, folders and backups all go in that folder, the Dock is never 
 
 Icon: `Resources/AppIcon.icon`, an Icon Composer document (SVG layers: tucked apps, body, eyes). Open it in Icon Composer to edit; macOS 26 renders its Liquid Glass, dark, clear and tinted looks.
 
-Files: `Store.swift` (state, the Apply plan, suggestions), `AppGroups.swift` (each app's kind, and the catalog of installed apps), `Dock.swift` (Dock prefs, folders on disk), `FolderTile.swift` (the icon), `ContentView.swift`, `DockBand.swift`, `AppPicker.swift`, `Onboarding.swift`, `LookPicker.swift` (looks and the color pad), `Launcher.swift` (the menu bar panel and its icon), `Helper.swift` (the Mac App Store edition's helper and its setup card), `Buddy.swift` (the character), `Feedback.swift` (settings keys, sounds and taps). Copy rules: `Documentation/WORDS.md`, lint with `.copy-lint.json`; design lint with `.design-lint.json`.
+Files: `Store.swift` (state, the Apply plan, suggestions), `AppGroups.swift` (each app's kind, and the catalog of installed apps), `Dock.swift` (Dock prefs, folders on disk), `FolderTile.swift` (the icon), `ContentView.swift`, `DockBand.swift`, `AppPicker.swift`, `Onboarding.swift`, `LookPicker.swift` (looks and the color pad), `Launcher.swift` (the menu bar panel and its icon), `Helper.swift` (the Mac App Store edition's helper and its setup card), `Buddy.swift` (the character), `Feedback.swift` (settings keys, sounds and taps), `Updates.swift` (the downloaded edition's updater). Copy rules: `Documentation/WORDS.md`, lint with `.copy-lint.json`; design lint with `.design-lint.json`.

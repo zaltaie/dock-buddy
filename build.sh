@@ -6,10 +6,11 @@
 #   ./build.sh --testflight  archive the Mac App Store edition with Xcode and upload it to App Store
 #                          Connect for TestFlight (signs with the account in Xcode → Settings → Accounts).
 #                          Raise CURRENT_PROJECT_VERSION in Resources/Version.xcconfig first.
-#   ./build.sh --dmg       build/Dock-Buddy.dmg to share: the full edition (no sandbox, no helper),
-#                          signed with the team's Developer ID and notarized by Apple, so it opens on
-#                          any Mac with macOS 26 without a warning. Publish it with
-#                          gh release create v<version> build/Dock-Buddy.dmg
+#   ./build.sh --dmg       build/Dock-Buddy.dmg to share: the edition people download (no sandbox, no
+#                          helper, updates itself with Sparkle), signed with the team's Developer ID
+#                          and notarized by Apple, so it opens on any Mac with macOS 26 without a warning.
+#   ./build.sh --release   publish build/Dock-Buddy.dmg as GitHub release v<version>, with the signed
+#                          appcast.xml that tells everyone's copy about it. Steps: Documentation/RELEASING.md
 #
 # The store edition reads these from the environment:
 #   BUNDLE_ID        the app's identifier in App Store Connect (default: the one in Info.plist)
@@ -20,13 +21,14 @@
 set -euo pipefail
 cd "${0:A:h}"
 
-STORE=0; INSTALL=0; TESTFLIGHT=0; DMG=0
+STORE=0; INSTALL=0; TESTFLIGHT=0; DMG=0; RELEASE=0
 for arg in "$@"; do
   case "$arg" in
     --store) STORE=1 ;;
     --install) INSTALL=1 ;;
     --testflight) TESTFLIGHT=1 ;;
     --dmg) DMG=1 ;;
+    --release) RELEASE=1 ;;
     *) echo "Unknown option $arg" >&2; exit 1 ;;
   esac
 done
@@ -50,23 +52,26 @@ if (( TESTFLIGHT )); then
   exit 0
 fi
 
+REPO=zaltaie/dock-buddy
+SPARKLE_BIN=build/SourcePackages/artifacts/sparkle/Sparkle/bin
+
 if (( DMG )); then
-  # The same Xcode project, minus the App Sandbox: this edition writes the Dock's settings itself.
+  # DockBuddyDirect (project.yml): the same code without the App Sandbox, plus Sparkle.
   command -v xcodegen >/dev/null || { echo "Needs XcodeGen: brew install xcodegen" >&2; exit 1; }
   xcodegen generate --quiet
   ARCHIVE="build/DockBuddy-$VERSION-$BUILD-direct.xcarchive"
-  rm -rf "$ARCHIVE" build/direct build/notarized build/dmg
-  xcodebuild -project DockBuddy.xcodeproj -scheme DockBuddy -configuration Release \
-    -destination 'generic/platform=macOS' -archivePath "$ARCHIVE" -allowProvisioningUpdates -quiet archive \
-    CODE_SIGN_ENTITLEMENTS="" ENABLE_APP_SANDBOX=NO
+  rm -rf "$ARCHIVE" build/direct build/notarized build/dmg build/Dock-Buddy.dmg
+  xcodebuild -project DockBuddy.xcodeproj -scheme DockBuddyDirect -configuration Release \
+    -destination 'generic/platform=macOS' -archivePath "$ARCHIVE" \
+    -clonedSourcePackagesDirPath build/SourcePackages -allowProvisioningUpdates -quiet archive
   # Xcode signs it with Developer ID (it makes the certificate if it's missing, using the account in
   # Xcode → Settings → Accounts) and sends it to Apple's notary service.
   xcodebuild -exportArchive -archivePath "$ARCHIVE" -exportOptionsPlist Resources/ExportOptions-DeveloperID.plist \
     -exportPath build/direct -allowProvisioningUpdates
-  echo "Waiting for Apple to notarize it (usually a few minutes)…"
-  for try in {1..60}; do
+  echo "Waiting for Apple to notarize it (usually a few minutes, longer the first time)…"
+  for try in {1..120}; do
     xcodebuild -exportNotarizedApp -archivePath "$ARCHIVE" -exportPath build/notarized >/dev/null 2>&1 && break
-    (( try == 60 )) && { echo "Not notarized after 30 minutes. Check Xcode → Window → Organizer." >&2; exit 1; }
+    (( try == 120 )) && { echo "Not notarized after an hour. Check Xcode → Window → Organizer." >&2; exit 1; }
     sleep 30
   done
   NOTARIZED="build/notarized/Dock Buddy.app"
@@ -77,7 +82,53 @@ if (( DMG )); then
   cp -R "$NOTARIZED" build/dmg/
   ln -s /Applications build/dmg/Applications
   hdiutil create -volname "Dock Buddy" -srcfolder build/dmg -fs HFS+ -format ULFO -ov build/Dock-Buddy.dmg >/dev/null
-  echo "Built build/Dock-Buddy.dmg (Dock Buddy $VERSION, notarized)"
+  echo "Built build/Dock-Buddy.dmg (Dock Buddy $VERSION, build $BUILD, notarized). Publish it: ./build.sh --release"
+  exit 0
+fi
+
+if (( RELEASE )); then
+  DMG_FILE=build/Dock-Buddy.dmg; TAG="v$VERSION"; NOTES=Documentation/RELEASE_NOTES.md
+  [[ -f "$DMG_FILE" ]] || { echo "No $DMG_FILE yet: run ./build.sh --dmg first" >&2; exit 1; }
+  # The DMG must hold this version, or everyone's copy would be told about the wrong one.
+  MOUNT="$(mktemp -d)"
+  hdiutil attach -nobrowse -readonly -mountpoint "$MOUNT" "$DMG_FILE" >/dev/null
+  INSIDE="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$MOUNT/Dock Buddy.app/Contents/Info.plist")"
+  FEED="$(/usr/libexec/PlistBuddy -c 'Print :SUFeedURL' "$MOUNT/Dock Buddy.app/Contents/Info.plist" 2>/dev/null || true)"
+  hdiutil detach "$MOUNT" >/dev/null
+  [[ "$INSIDE" == "$BUILD" ]] || { echo "The DMG holds build $INSIDE, not $BUILD: run ./build.sh --dmg again" >&2; exit 1; }
+  [[ -n "$FEED" ]] || { echo "The app in the DMG has no update feed: build it with ./build.sh --dmg" >&2; exit 1; }
+  gh release view "$TAG" -R "$REPO" >/dev/null 2>&1 && {
+    echo "$TAG is already released. Raise MARKETING_VERSION and CURRENT_PROJECT_VERSION in Resources/Version.xcconfig" >&2; exit 1; }
+  [[ -s "$NOTES" ]] || { echo "Write what's new in $NOTES first" >&2; exit 1; }
+  [[ -x "$SPARKLE_BIN/sign_update" ]] || { echo "No Sparkle tools: run ./build.sh --dmg first" >&2; exit 1; }
+
+  # The appcast: one item, the version in this DMG, signed with the key in the login keychain
+  # (its public half is SUPublicEDKey in Resources/Updates.plist).
+  SIGNATURE="$("$SPARKLE_BIN/sign_update" --account dock-buddy "$DMG_FILE")"
+  NOTES_HTML="$(sed -E -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/^- (.*)$/<li>\1<\/li>/' -e 's/^([^<].*)$/<p>\1<\/p>/' "$NOTES")"
+  cat > build/appcast.xml <<XML
+<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+  <channel>
+    <title>Dock Buddy</title>
+    <link>https://github.com/$REPO</link>
+    <item>
+      <title>Dock Buddy $VERSION</title>
+      <pubDate>$(LC_ALL=C date -u '+%a, %d %b %Y %H:%M:%S +0000')</pubDate>
+      <sparkle:version>$BUILD</sparkle:version>
+      <sparkle:shortVersionString>$VERSION</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <sparkle:fullReleaseNotesLink>https://github.com/$REPO/releases</sparkle:fullReleaseNotesLink>
+      <description><![CDATA[<ul>$NOTES_HTML</ul>]]></description>
+      <enclosure url="https://github.com/$REPO/releases/download/$TAG/Dock-Buddy.dmg" $SIGNATURE type="application/octet-stream"/>
+    </item>
+  </channel>
+</rss>
+XML
+  xmllint --noout build/appcast.xml
+  gh release create "$TAG" "$DMG_FILE" build/appcast.xml -R "$REPO" --target main \
+    --title "Dock Buddy $VERSION" --notes-file "$NOTES"
+  echo "Released $TAG: https://github.com/$REPO/releases/latest/download/Dock-Buddy.dmg"
   exit 0
 fi
 

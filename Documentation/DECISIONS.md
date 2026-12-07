@@ -1,5 +1,15 @@
 # Decisions
 
+## 2026-12-07: The downloaded edition updates itself
+
+The owner: "implement and set it up, so its easy to set up, create all steps, what else have i missed for a public launch".
+
+- **Sparkle 2.10.1, in its own target.** `DockBuddyDirect` (project.yml) is the downloaded edition: no App Sandbox, Sparkle linked, `DIRECT` set. `DockBuddy` stays the Mac App Store edition with no updater, because App Review 2.4.5(vii) says store apps "must use the Mac App Store to distribute updates". Plain `swift build` / `./build.sh` copies have none either.
+- **The feed is a release asset**, not a website: `releases/latest/download/appcast.xml`, one item, written and signed by `./build.sh --release`, which also creates the release. One command publishes the DMG and tells every copy about it.
+- **Checks once a day by default**, with no first-run question (one less thing to set up). Settings → Updates turns it off, and the privacy policy says what the check sends: nothing about you; GitHub sees the IP address and the app's version.
+- **The update key** is EdDSA, made on this Mac, in the login keychain under `dock-buddy`. Backing it up is step one in `RELEASING.md`.
+- **A website on GitHub Pages** (`docs/`): the download page, the privacy policy and support, for sharing and for App Store Connect's privacy and support URLs. No analytics, no fonts or scripts from elsewhere, so the site keeps the app's privacy promise.
+
 ## 2026-12-07: A public download
 
 The owner: "set it up to be public and viewable, easy download link and instructions".

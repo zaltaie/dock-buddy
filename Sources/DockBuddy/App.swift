@@ -16,6 +16,9 @@ struct DockBuddyApp: App {
         }
         .defaultSize(width: 1180, height: 760)   // room for a Dock preview with big icons
         .commands {
+            #if DIRECT
+            CommandGroup(after: .appInfo) { CheckForUpdatesButton() }
+            #endif
             // Folder commands work on the main window: its sidebar, its Add Apps sheet and its
             // Undo. While the welcome is up, its two buttons are the only way forward.
             let editing = store.windowOpen && !store.onboarding
@@ -194,6 +197,10 @@ struct SettingsView: View {
                 Text(loginProblem ?? "Each folder has its own Show in menu bar switch. Dock Buddy stays in the menu bar after you close its window.")  // copy-lint: ignore length - two facts the menu bar changes, said once here
                     .foregroundStyle(.secondary)
             }
+
+            #if DIRECT
+            UpdateSettings()
+            #endif
         }
         .formStyle(.grouped)
         .onChange(of: autoApply) { store.scheduleApply() }   // turning it on applies what's waiting
@@ -249,7 +256,11 @@ enum LoginItem {
 @MainActor private func showPrivacyPolicy() {
     let alert = NSAlert()
     alert.messageText = "Dock Buddy Collects No Data"
+    #if DIRECT   // the downloaded edition checks GitHub for updates (Settings → Updates)
+    alert.informativeText = "No account, no analytics and no ads. Your folders and settings stay on this Mac and are never shared. It goes online only to check for updates, which you can turn off in Settings."  // copy-lint: ignore length - the privacy policy, in full (5.1.1(i))
+    #else
     alert.informativeText = "No account, no analytics, no ads, and no internet connection. Your folders and settings stay on this Mac and are never shared."
+    #endif
     alert.addButton(withTitle: "Done")
     alert.runModal()
 }
@@ -259,6 +270,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let store = Store(canAutoApply: true)
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        #if DIRECT
+        Updates.start()
+        #endif
         #if DEBUG   // test mode can pin light or dark; not in the app you ship (2.5.19)
         if TestMode.dir != nil, let look = ProcessInfo.processInfo.environment["DOCKBUDDY_APPEARANCE"] {
             NSApp.appearance = NSAppearance(named: look == "dark" ? .darkAqua : .aqua)

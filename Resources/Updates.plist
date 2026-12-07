@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Sparkle settings for the downloaded edition only (project.yml merges them into its Info.plist).
+     SUFeedURL: the appcast.xml attached to the latest GitHub release (./build.sh --release puts it there).
+     SUPublicEDKey: the public half of the key that signs every update. The private half is in the
+     login keychain of the Mac that made it; back it up (Documentation/RELEASING.md). -->
+<plist version="1.0">
+<dict>
+	<key>SUFeedURL</key>
+	<string>https://github.com/zaltaie/dock-buddy/releases/latest/download/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>TCIkEu1CgsylA7Y8Agw5SwoVEpXTiPNxyilXdWIBFCw=</string>
+	<key>SUEnableAutomaticChecks</key>
+	<true/>
+	<key>SUScheduledCheckInterval</key>
+	<integer>86400</integer>
+</dict>
+</plist>
