@@ -1,0 +1,39 @@
+# The Xcode project, for archiving and uploading the Mac App Store edition to App Store Connect.
+# Generated, not edited: `xcodegen` turns this into DockBuddy.xcodeproj (git-ignored).
+# `./build.sh --testflight` does it all: generate, archive, sign and upload.
+# Day to day, `swift build` / `swift test` / `./build.sh` work without it.
+name: DockBuddy
+options:
+  deploymentTarget:
+    macOS: "26.0"
+configFiles:
+  Debug: Resources/Version.xcconfig
+  Release: Resources/Version.xcconfig
+settings:
+  base:
+    DEVELOPMENT_TEAM: Z2C5J3TLV7
+    CODE_SIGN_STYLE: Automatic
+    SWIFT_VERSION: "5.0"
+    MACOSX_DEPLOYMENT_TARGET: "26.0"
+targets:
+  DockBuddy:
+    type: application
+    platform: macOS
+    sources:
+      - path: Sources/DockBuddy
+      - path: Resources/AppIcon.icon
+        buildPhase: resources
+      - path: Resources/PrivacyInfo.xcprivacy
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_NAME: Dock Buddy
+        PRODUCT_MODULE_NAME: DockBuddy
+        PRODUCT_BUNDLE_IDENTIFIER: com.zaltaie.dockbuddy
+        INFOPLIST_FILE: Resources/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGN_ENTITLEMENTS: Resources/Store.entitlements
+        ENABLE_APP_SANDBOX: YES
+        ENABLE_HARDENED_RUNTIME: YES
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        COMBINE_HIDPI_IMAGES: YES

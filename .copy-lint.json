@@ -1,0 +1,125 @@
+{
+  "sources": [
+    "Sources"
+  ],
+  "exclude": [
+    "*Tests*",
+    "*/Debug/*",
+    "*/Preview*",
+    "*Previews.swift",
+    "*/.build/*",
+    "*/DerivedData/*",
+    "*/Pods/*",
+    "*/.claude/*",
+    "*/Archive/*"
+  ],
+  "spelling": "en-US",
+  "buttonCase": "title",
+  "curlyQuotes": true,
+  "properNouns": [
+    "Dock",
+    "Finder",
+    "Trash",
+    "Dock Buddy",
+    "Dock Folders",
+    "Apply",
+    "New Folder"
+  ],
+  "limits": {},
+  "sentenceWords": 18,
+  "kinds": {},
+  "fileLimits": {},
+  "terms": [
+    {
+      "use": "Apply",
+      "not": [
+        "Save",
+        "Commit",
+        "Sync"
+      ],
+      "why": "Writes your changes to the real Dock."
+    },
+    {
+      "use": "Delete Folder",
+      "not": [
+        "Remove Folder",
+        "Trash Folder"
+      ],
+      "why": "The folder goes; its apps go back to the Dock."
+    },
+    {
+      "use": "Remove from Folder",
+      "not": [
+        "Delete App",
+        "Uninstall"
+      ],
+      "why": "Takes an app out of a folder. The app itself is untouched."
+    },
+    {
+      "use": "Hide",
+      "not": [
+        "Remove from Dock"
+      ],
+      "why": "An app's own Dock icon, while it lives in a folder."
+    },
+    {
+      "use": "Revert",
+      "not": [
+        "Discard",
+        "Undo All"
+      ],
+      "why": "Drops edits that aren't applied yet."
+    },
+    {
+      "use": "Look",
+      "not": [
+        "Theme",
+        "Style",
+        "Skin"
+      ],
+      "why": "A folder tile's colors and grain."
+    },
+    {
+      "use": "Your Colors",
+      "not": [
+        "Custom",
+        "Custom Colors"
+      ],
+      "why": "The look you make on the color pad."
+    },
+    {
+      "use": "Tidy Up Dock",
+      "not": [
+        "Auto-Organize",
+        "Smart Folders"
+      ],
+      "why": "Makes a folder from each suggestion at once."
+    },
+    {
+      "use": "Menu bar",
+      "not": [
+        "Top bar",
+        "Status bar",
+        "Tray"
+      ],
+      "why": "Where Dock Buddy's icon sits."
+    },
+    {
+      "use": "Open at login",
+      "not": [
+        "Launch at startup",
+        "Autostart"
+      ],
+      "why": "macOS opens Dock Buddy when you log in."
+    }
+  ],
+  "banned": {},
+  "ignoreStrings": [],
+  "allowMatches": [
+    "click",
+    "content"
+  ],
+  "rules": {},
+  "allow": {},
+  "failOn": "warn"
+}

@@ -1,0 +1,48 @@
+{
+  "sources": [
+    "Sources"
+  ],
+  "exclude": [
+    "*Tests*",
+    "*/Archive/*",
+    "*/Preview*",
+    "*/.build/*",
+    "*/DerivedData/*",
+    "*/Pods/*",
+    "*/.claude/*"
+  ],
+  "tokenFiles": [
+    "Sources/DockBuddy/FolderTile.swift",
+    "Sources/DockBuddy/Buddy.swift"
+  ],
+  "spacing": [
+    0,
+    1,
+    2,
+    4,
+    6,
+    8,
+    12,
+    16,
+    20,
+    24,
+    32,
+    40,
+    48
+  ],
+  "radii": [
+    11,
+    12
+  ],
+  "components": {
+    "chevron": null,
+    "haptics": [],
+    "glass": []
+  },
+  "rules": {},
+  "allow": {},
+  "titleFonts": [],
+  "linkColors": [],
+  "failOn": "warn",
+  "baseline": ".design-lint-baseline.json"
+}

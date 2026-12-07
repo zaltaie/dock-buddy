@@ -1,0 +1,366 @@
+import AppKit
+import ServiceManagement
+import SwiftUI
+
+@main
+struct DockBuddyApp: App {
+    @NSApplicationDelegateAdaptor private var delegate: AppDelegate
+    @AppStorage(Prefs.menuBarIcon, store: Prefs.store) private var menuBarIcon = MenuBarIcon.buddy
+
+    var body: some Scene {
+        let store = delegate.store
+        Window("Dock Buddy", id: "main") {
+            ContentView()
+                .environment(store)
+                .frame(minWidth: 860, minHeight: 600)
+        }
+        .defaultSize(width: 1180, height: 760)   // room for a Dock preview with big icons
+        .commands {
+            // Folder commands work on the main window: its sidebar, its Add Apps sheet and its
+            // Undo. While the welcome is up, its two buttons are the only way forward.
+            let editing = store.windowOpen && !store.onboarding
+            CommandGroup(replacing: .newItem) {
+                Button("New Folder") { withAnimation(.snappy) { _ = store.newFolder() } }
+                    .keyboardShortcut("n")
+                    .disabled(!editing)
+                Button("Tidy Up Dock") {
+                    withAnimation(.snappy) { store.tidyUp() }
+                    Feedback.made.play()
+                }
+                .disabled(!editing || store.suggestions.isEmpty)
+                Button("Show Hidden Suggestions") { withAnimation(.snappy) { store.showHiddenSuggestions() } }
+                    .disabled(store.onboarding || !store.hasHiddenSuggestions)
+                Button("Add Apps…") { store.addingApps = true }
+                    .keyboardShortcut("a", modifiers: [.command, .shift])
+                    .disabled(!editing || store.selection == nil)
+                Divider()
+                Button("Delete Folder") { withAnimation(.snappy) { store.delete(store.selection) } }
+                    .disabled(!editing || store.selection == nil)
+            }
+            CommandGroup(after: .newItem) {
+                Divider()
+                Button("Apply to Dock") { store.apply() }
+                    .keyboardShortcut("s")
+                    .disabled(store.onboarding || !store.hasChanges)
+                Button("Revert Changes") { withAnimation(.snappy) { store.revert() } }
+                    .disabled(store.onboarding || !store.hasChanges)
+                Divider()
+                Button("Restore Previous Dock") {
+                    if confirmRestore(losingEdits: store.hasChanges) { store.restorePrevious() }
+                }
+                    .disabled(store.onboarding || !store.canRestore)
+            }
+            CommandGroup(replacing: .help) {
+                Button("Show Welcome") { Prefs.store.set(false, forKey: Prefs.onboarded) }
+                    .disabled(store.hasChanges)   // onboarding starts from your Dock as it is
+                Button("Privacy Policy") { showPrivacyPolicy() }   // App Review 5.1.1(i): in the app, easy to find
+            }
+        }
+
+        Settings {
+            SettingsView()
+                .environment(store)
+        }
+
+        // In the menu bar while a folder is shown there. Dragging the icon out of the
+        // menu bar takes every folder out of it.
+        MenuBarExtra(isInserted: Binding(
+            get: { !store.menuBarFolders.isEmpty },
+            set: { shown in
+                // SwiftUI also writes this back whenever it updates the item, so only act when
+                // the icon was really taken away, and never in the middle of its update.
+                guard !shown, !store.menuBarFolders.isEmpty else { return }
+                DispatchQueue.main.async {
+                    guard !store.menuBarFolders.isEmpty else { return }
+                    store.takeAllOutOfMenuBar()
+                    delegate.showWindowIfUnreachable()
+                }
+            })
+        ) {
+            Launcher()
+                .environment(store)
+        } label: {
+            menuBarIcon.image
+                .accessibilityLabel("Dock Buddy")
+        }
+        .menuBarExtraStyle(.window)
+    }
+}
+
+struct SettingsView: View {
+    @Environment(Store.self) private var store
+    @AppStorage(Prefs.autoApply, store: Prefs.store) private var autoApply = true
+    @AppStorage(Prefs.sounds, store: Prefs.store) private var playSounds = true
+    @AppStorage(Prefs.menuBarIcon, store: Prefs.store) private var menuBarIcon = MenuBarIcon.buddy
+    @AppStorage(Prefs.launcherSize, store: Prefs.store) private var launcherSize = LauncherSize.medium
+    @AppStorage(Prefs.dockBackground, store: Prefs.store) private var dockBackground = DockBackground.automatic
+    @State private var newLook = Prefs.newFolderLook
+    @State private var openAtLogin = LoginItem.isOn
+    @State private var loginProblem: String?
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle("Apply changes automatically", isOn: $autoApply) // copy-lint: ignore caps - macOS checkbox labels use sentence case, as in System Settings
+                    .accessibilityIdentifier("settings-auto-apply")
+            } footer: {
+                Text(autoApply
+                     ? "Your Dock updates a moment after each change."
+                     : "Changes wait until you click Apply.")
+                    .foregroundStyle(.secondary)
+            }
+            Section {
+                Toggle("Play sounds", isOn: $playSounds) // copy-lint: ignore caps - macOS checkbox labels use sentence case, as in System Settings
+                    .accessibilityIdentifier("settings-sounds")
+            } footer: {
+                Text("A pop when you make a folder, a chime when your Dock updates.")
+                    .foregroundStyle(.secondary)
+            }
+
+            Section {
+                HStack {
+                    Text("Look")
+                    Spacer()
+                    LookRow(look: $newLook, apps: sampleApps)
+                }
+                Button("Use for All Folders") {
+                    withAnimation(.snappy) { store.useLookForAll(newLook) }
+                }
+                .disabled(store.folders.isEmpty || store.folders.allSatisfy { $0.look == newLook })
+                .accessibilityIdentifier("settings-look-all")
+            } header: {
+                Text("New Folders")
+            } footer: {
+                Text("Every folder you make starts with this look.")
+                    .foregroundStyle(.secondary)
+            }
+
+            Section {
+                Picker("Background", selection: $dockBackground) {
+                    ForEach(DockBackground.allCases) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .accessibilityIdentifier("settings-dock-background")
+            } header: {
+                Text("Dock Preview")
+            } footer: {
+                Text("Automatic follows light and dark mode.")
+                    .foregroundStyle(.secondary)
+            }
+
+            Section {
+                Button("Show Hidden Suggestions") {
+                    withAnimation(.snappy) { store.showHiddenSuggestions() }
+                }
+                .disabled(!store.hasHiddenSuggestions)
+                .accessibilityIdentifier("settings-show-suggestions")
+            } header: {
+                Text("Suggestions")
+            } footer: {
+                Text("Suggestions you hide, and apps you remove from a folder, aren’t offered again.")
+                    .foregroundStyle(.secondary)
+            }
+
+            if DockHelper.sandboxed { HelperSettings() }
+
+            Section {
+                Toggle("Show folders in the menu bar", isOn: Binding(  // copy-lint: ignore caps - macOS settings rows use sentence case, as System Settings does
+                    get: { store.folders.contains(where: \.inMenuBar) },
+                    set: { on in withAnimation(.snappy) { store.showAllInMenuBar(on) } }))
+                    .disabled(store.folders.isEmpty)
+                    .accessibilityIdentifier("settings-menu-bar")
+                Picker("Icon", selection: $menuBarIcon) {
+                    ForEach(MenuBarIcon.allCases) { icon in
+                        icon.image
+                            .accessibilityLabel(icon.title)
+                            .help(icon.title)
+                            .tag(icon)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .accessibilityIdentifier("settings-menu-bar-icon")
+                Picker("App size", selection: $launcherSize) {  // copy-lint: ignore caps - macOS settings rows use sentence case, as System Settings does
+                    ForEach(LauncherSize.allCases) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .accessibilityIdentifier("settings-launcher-size")
+                if LoginItem.isAvailable {
+                    Toggle("Open at login", isOn: $openAtLogin)  // copy-lint: ignore caps - macOS settings rows use sentence case, as System Settings does
+                        .accessibilityIdentifier("settings-login")
+                }
+            } header: {
+                Text("Menu Bar")
+            } footer: {
+                Text(loginProblem ?? "Each folder has its own Show in menu bar switch. Dock Buddy stays in the menu bar after you close its window.")  // copy-lint: ignore length - two facts the menu bar changes, said once here
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .formStyle(.grouped)
+        .onChange(of: autoApply) { store.scheduleApply() }   // turning it on applies what's waiting
+        .onChange(of: newLook) { Prefs.newFolderLook = newLook }
+        .onChange(of: openAtLogin) {
+            guard openAtLogin != LoginItem.isOn else { return }
+            loginProblem = LoginItem.set(openAtLogin)
+            openAtLogin = LoginItem.isOn
+        }
+        .frame(width: 480)
+        .fixedSize()
+    }
+
+    /// Something to show in the look's swatches: your first folder's apps, or a few everyone has.
+    private var sampleApps: [URL] {
+        store.folders.first { !$0.apps.isEmpty }?.appURLs
+            ?? ["Notes", "Calendar", "Music", "Maps"].map { URL(fileURLWithPath: "/System/Applications/\($0).app") }
+    }
+}
+
+/// Dock Buddy as a login item, so the menu bar launcher is there after a restart.
+@MainActor
+enum LoginItem {
+    /// Only the installed app can open at login; a test run can't.
+    static var isAvailable: Bool { TestMode.dir == nil && Bundle.main.bundleIdentifier != nil }
+    static var isOn: Bool { isAvailable && SMAppService.mainApp.status == .enabled }
+
+    /// Turns it on or off. Returns what to tell you if macOS said no.
+    static func set(_ on: Bool) -> String? {
+        do {
+            if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+            return SMAppService.mainApp.status == .requiresApproval
+                ? "Allow Dock Buddy in System Settings > General > Login Items." : nil
+        } catch {
+            return "Couldn’t change the login item. \(error.localizedDescription)"
+        }
+    }
+}
+
+/// Restoring replaces the whole Dock and can't be undone, so it asks first.
+@MainActor private func confirmRestore(losingEdits: Bool) -> Bool {
+    let alert = NSAlert()
+    alert.messageText = "Restore the previous Dock?"
+    alert.informativeText = "Your Dock goes back to how it was before its last update."
+        + (losingEdits ? " Changes you haven’t applied are lost." : "")
+    alert.addButton(withTitle: "Restore")
+    alert.addButton(withTitle: "Cancel")
+    return alert.runModal() == .alertFirstButtonReturn
+}
+
+/// The whole privacy policy. Kept in the app as well as at the App Store link (5.1.1(i)); the
+/// same text is in Documentation/PRIVACY.md.
+@MainActor private func showPrivacyPolicy() {
+    let alert = NSAlert()
+    alert.messageText = "Dock Buddy Collects No Data"
+    alert.informativeText = "No account, no analytics, no ads, and no internet connection. Your folders and settings stay on this Mac and are never shared."
+    alert.addButton(withTitle: "Done")
+    alert.runModal()
+}
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    let store = Store(canAutoApply: true)
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        #if DEBUG   // test mode can pin light or dark; not in the app you ship (2.5.19)
+        if TestMode.dir != nil, let look = ProcessInfo.processInfo.environment["DOCKBUDDY_APPEARANCE"] {
+            NSApp.appearance = NSAppearance(named: look == "dark" ? .darkAqua : .aqua)
+        }
+        #endif
+        // Icons follow light and dark, and the menu bar's are drawn before its first click.
+        IconCache.shared.followAppearance()
+        IconCache.shared.warm(store.menuBarFolders.flatMap(\.appURLs))
+        // With folders in the menu bar, Dock Buddy keeps running there after its window closes,
+        // without an icon of its own in the Dock. Opening a window brings the icon back.
+        let center = NotificationCenter.default
+        center.addObserver(forName: NSWindow.willCloseNotification, object: nil, queue: .main) { [weak self] _ in
+            DispatchQueue.main.async { MainActor.assumeIsolated { self?.leaveDockIfWindowless() } }
+        }
+        center.addObserver(forName: NSWindow.didBecomeKeyNotification, object: nil, queue: .main) { [weak self] note in
+            let window = note.object as? NSWindow
+            MainActor.assumeIsolated {
+                guard let self, let window, self.isAppWindow(window) else { return }
+                self.returnToDock()
+            }
+        }
+        // Opened at login: straight to the menu bar, no window.
+        if Self.openedAtLogin, !store.menuBarFolders.isEmpty {
+            DispatchQueue.main.async {
+                for window in NSApp.windows where self.isAppWindow(window) { window.close() }
+            }
+        }
+    }
+
+    /// Without a folder in the menu bar there's nothing left to click, so closing the window quits.
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        store.menuBarFolders.isEmpty
+    }
+
+    /// Opening the app again while it lives in the menu bar brings its window back.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        returnToDock()
+        return true
+    }
+
+    /// The app's own windows (the main one and Settings), not the launcher's panel or an alert.
+    private func isAppWindow(_ window: NSWindow) -> Bool {
+        window.styleMask.contains(.titled) && !(window is NSPanel) && window.sheetParent == nil
+    }
+
+    /// With its menu bar icon gone and no window open, Dock Buddy would keep running with no
+    /// way to reach it. Bring its window back instead.
+    func showWindowIfUnreachable() {
+        guard store.menuBarFolders.isEmpty,
+              !NSApp.windows.contains(where: { $0.isVisible && isAppWindow($0) }) else { return }
+        reopenWindow()
+    }
+
+    private func leaveDockIfWindowless() {
+        guard !store.menuBarFolders.isEmpty, NSApp.activationPolicy() == .regular,
+              !NSApp.windows.contains(where: { $0.isVisible && isAppWindow($0) }) else { return }
+        NSApp.setActivationPolicy(.accessory)
+    }
+
+    private func returnToDock() {
+        guard NSApp.activationPolicy() != .regular else { return }
+        NSApp.setActivationPolicy(.regular)
+        NSApp.activate()
+    }
+
+    /// True when macOS started the app as a login item.
+    private static var openedAtLogin: Bool {
+        guard let event = NSAppleEventManager.shared().currentAppleEvent, event.eventID == kAEOpenApplication else { return false }
+        return event.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem
+    }
+
+    /// Edits you haven't applied are never dropped without asking.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard store.hasChanges, !store.onboarding else { return .terminateNow }   // onboarding's picks aren't yours yet
+        if store.autoApply {   // they were about to apply anyway
+            store.apply(quietly: true)
+            if store.errorMessage == nil { return .terminateNow }
+            reopenWindow()
+            return .terminateCancel
+        }
+        returnToDock()   // the question needs to come to the front
+        let alert = NSAlert()
+        alert.messageText = "Apply your changes to the Dock?"
+        alert.informativeText = "If you quit without applying, your changes are lost."
+        alert.addButton(withTitle: "Apply")
+        alert.addButton(withTitle: "Don’t Apply")
+        alert.addButton(withTitle: "Cancel")
+        switch alert.runModal() {
+        case .alertFirstButtonReturn:
+            store.apply()
+            if store.errorMessage == nil { return .terminateNow }
+        case .alertSecondButtonReturn:
+            return .terminateNow
+        default:
+            break
+        }
+        reopenWindow()   // the window may already be closed; bring it back
+        return .terminateCancel
+    }
+
+    private func reopenWindow() {
+        returnToDock()
+        store.reopenWindow?()
+    }
+}
