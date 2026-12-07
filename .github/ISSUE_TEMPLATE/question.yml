@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Common questions are answered on the [support page](https://zaltaie.github.io/dock-buddy/support.html). Issues are public, so leave out anything private.
+        Common questions are answered on the [support page](https://dock-buddy.pages.dev/support). Issues are public, so leave out anything private.
   - type: textarea
     id: question
     attributes:

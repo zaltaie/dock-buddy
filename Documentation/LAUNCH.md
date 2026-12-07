@@ -6,7 +6,7 @@ From a private project to a public Mac app. Tick each box in order; the later on
 
 - [x] Code public at https://github.com/zaltaie/dock-buddy
 - [x] Notarized DMG on GitHub Releases. Share this link: https://github.com/zaltaie/dock-buddy/releases/latest/download/Dock-Buddy.dmg
-- [x] Website at https://zaltaie.github.io/dock-buddy/ with Download, Privacy and Support pages and a link preview image
+- [x] Website at https://dock-buddy.pages.dev (Cloudflare Pages, source in `website/`, published by GitHub Actions) with Download, Privacy and Support pages and a link preview image. The old GitHub Pages addresses forward there
 - [x] Updates: every downloaded copy checks daily and installs signed updates (`RELEASING.md`)
 - [x] Issue forms for bug reports and ideas
 - [x] Privacy policy in the app (Help → Privacy Policy), on the website and in `PRIVACY.md`
@@ -22,8 +22,8 @@ From a private project to a public Mac app. Tick each box in order; the later on
 ## 3. Mac App Store (in progress in another session)
 
 - [ ] Create the app record in App Store Connect, upload with `./build.sh --testflight` (`APP_STORE.md`)
-- [ ] Privacy Policy URL: https://zaltaie.github.io/dock-buddy/privacy.html
-- [ ] Support URL: https://zaltaie.github.io/dock-buddy/support.html
+- [x] Privacy Policy URL: https://dock-buddy.pages.dev/privacy
+- [x] Support URL: https://dock-buddy.pages.dev/support
 - [ ] App Privacy: "Data Not Collected"
 - [ ] Price (see the monetization notes you were given), screenshots, review notes from `APP_STORE.md`
 

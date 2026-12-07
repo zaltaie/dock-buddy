@@ -1,0 +1,4 @@
+/* Without JavaScript the story is a single screen: the headline and the Download button */
+.story { height: auto; }
+.story-pin { position: relative; height: auto; padding-bottom: 64px; }
+.stage, .captions, .count { display: none; }
