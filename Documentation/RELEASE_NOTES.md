@@ -1,0 +1,5 @@
+- The first public release of Dock Buddy.
+- Tuck your apps into folders in the Dock and the menu bar, sorted for you by kind.
+- Pick a look for each folder: Glass, Paper, Graphite, five colors or your own.
+- Edit → Undo takes back any change, and File → Restore Previous Dock puts your Dock back.
+- Dock Buddy now keeps itself up to date. Turn it off in Settings → Updates.
