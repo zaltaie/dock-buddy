@@ -157,7 +157,7 @@ struct PlanTests {
     }
 
     /// Writes only in a temporary folder, never in ~/Dock Folders.
-    @Test func syncAddsRenamesAndRemovesLinks() throws {
+    @Test func syncAddsRenamesAndRemovesOpeners() throws {
         let base = FileManager.default.temporaryDirectory.appending(path: "DockBuddyTests-\(UUID().uuidString)", directoryHint: .isDirectory)
         defer { try? FileManager.default.removeItem(at: base) }
         let name = "Sync Test"
@@ -167,8 +167,10 @@ struct PlanTests {
         var folder = DockFolder(id: UUID(), name: name, apps: [
             AppItem(url: notes, label: "Notes"), AppItem(url: maps, label: "Maps")])
 
-        try FolderDisk.sync(folder, in: base)
+        let made = try FolderDisk.sync(folder, in: base)
+        #expect(Set(made.map(\.label)) == ["Notes", "Maps"])
         #expect(Set(FolderDisk.entries(in: dir).map(\.label)) == ["Notes", "Maps"])
+        #expect(FolderDisk.entries(in: dir).allSatisfy { $0.kind == .opener })
 
         folder.savedName = name
         folder.apps[0].label = "Jot"
@@ -182,6 +184,53 @@ struct PlanTests {
         folder.name = "sync test"   // only the case changes
         try FolderDisk.sync(folder, in: base)
         #expect(try FileManager.default.contentsOfDirectory(atPath: base.path) == ["sync test"])
+    }
+
+    /// A folder's apps are openers, not links: macOS draws an arrow on every link in a Dock folder.
+    @Test func openersStandForTheirApps() throws {
+        let dir = FileManager.default.temporaryDirectory.appending(path: "DockBuddyTests-\(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let notes = URL(fileURLWithPath: "/System/Applications/Notes.app")
+        let file = dir.appending(path: AppOpener.fileName("Notes"))
+        try AppOpener.write(notes, to: file)
+        #expect(file.lastPathComponent == "Notes")   // no extension for the Dock to show
+        #expect(AppOpener.app(of: file) == notes)
+        let values = try file.resourceValues(forKeys: [.isSymbolicLinkKey, .isAliasFileKey])
+        #expect(values.isSymbolicLink == false && values.isAliasFile == false)
+
+        // A dot in a name would read as an extension, so those get a hidden one of their own.
+        #expect(AppOpener.fileName("Python 3.12") == "Python 3.12.dockbuddyapp")
+        let dotted = dir.appending(path: AppOpener.fileName("Notes 2.0"))
+        try AppOpener.write(notes, to: dotted)
+        #expect(FolderDisk.entries(in: dir).map(\.label).sorted() == ["Notes", "Notes 2.0"])
+        #expect(try dotted.resourceValues(forKeys: [.hasHiddenExtensionKey]).hasHiddenExtension == true)
+
+        // Any other file isn't an opener, even with JSON in it.
+        let other = dir.appending(path: "Other")
+        try Data(#"{"app":"/System/Applications/Notes.app"}"#.utf8).write(to: other)
+        #expect(AppOpener.app(of: other) == nil)
+    }
+
+    /// Folders written before openers hold links. A sync swaps them, and never touches the app.
+    @Test func syncSwapsLinksForOpeners() throws {
+        let base = FileManager.default.temporaryDirectory.appending(path: "DockBuddyTests-\(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: base) }
+        let name = "Old Folder"
+        let dir = base.appending(path: name, directoryHint: .isDirectory)
+        let maps = URL(fileURLWithPath: "/System/Applications/Maps.app")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(at: dir.appending(path: "Maps"), withDestinationURL: maps)
+        #expect(FolderDisk.entries(in: dir).map(\.kind) == [.link])
+
+        let folder = DockFolder(id: UUID(), name: name, savedName: name, apps: [AppItem(url: maps, label: "Maps")])
+        let made = try FolderDisk.sync(folder, in: base)
+        #expect(made.map(\.label) == ["Maps"])
+        let entries = FolderDisk.entries(in: dir)
+        #expect(entries.map(\.kind) == [.opener])
+        #expect(entries.first.map { AppKey.of($0.target) } == AppKey.of(maps))
+        #expect(FileManager.default.fileExists(atPath: maps.path))
+        #expect(try FolderDisk.sync(folder, in: base).isEmpty, "nothing left to swap")
     }
 
     @Test func iconRendersAt1024() throws {

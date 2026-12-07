@@ -20,11 +20,18 @@ enum Prefs {
     static let dockBackground = "dockBackground"
     private static let newLook = "newFolderLook"
     private static let iconsDarkKey = "folderIconsDark"
+    private static let openersDarkKey = "appIconsDark"
 
     /// Whether the folder icons on disk were drawn for dark mode. Nil before the first Apply.
     static var iconsDark: Bool? {
         get { store.object(forKey: iconsDarkKey) as? Bool }
         set { store.set(newValue, forKey: iconsDarkKey) }
+    }
+
+    /// Whether the app icons in the folders on disk (`AppOpener`) were drawn for dark mode.
+    static var openersDark: Bool? {
+        get { store.object(forKey: openersDarkKey) as? Bool }
+        set { store.set(newValue, forKey: openersDarkKey) }
     }
 
     /// The look new folders start with: yours, once you pick one in Settings or in the welcome.

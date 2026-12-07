@@ -154,7 +154,7 @@ enum DockPrefs {
     }
 }
 
-/// Folders live in ~/Dock Folders, one real folder each, holding links to the apps.
+/// Folders live in ~/Dock Folders, one real folder each, holding an opener for each app (`AppOpener`).
 /// The app was renamed Dock Buddy; this folder and the backups keep the old name, so Dock tiles and backups made before still work.
 enum FolderDisk {
     /// Your home folder; the app's own container in the Mac App Store edition; the test folder in test mode.
@@ -178,7 +178,11 @@ enum FolderDisk {
         try? JSONEncoder().encode(value).write(to: file, options: .atomic)
     }
 
-    struct Entry { var url: URL; var target: URL; var isLink: Bool; var label: String }
+    struct Entry {
+        /// An app kept in the folder itself, a link (symlink or alias, from before openers) or an opener.
+        enum Kind { case app, link, opener }
+        var url: URL; var target: URL; var kind: Kind; var label: String
+    }
 
     static func scan() -> [(name: String, apps: [AppItem])] {
         let keys: Set<URLResourceKey> = [.isDirectoryKey, .isSymbolicLinkKey, .isPackageKey]
@@ -200,26 +204,30 @@ enum FolderDisk {
     }
 
     static func entries(in dir: URL) -> [Entry] {
-        let keys: Set<URLResourceKey> = [.isSymbolicLinkKey, .isAliasFileKey]
+        let keys: Set<URLResourceKey> = [.isSymbolicLinkKey, .isAliasFileKey, .isRegularFileKey]
         let items = (try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: Array(keys), options: [.skipsHiddenFiles])) ?? []
         return items.compactMap { item in
             let values = try? item.resourceValues(forKeys: keys)
-            var target = item, isLink = false
+            var target = item, kind = Entry.Kind.app
+            var label = item.lastPathComponent
             if values?.isSymbolicLink == true {
-                target = item.resolvingSymlinksInPath(); isLink = true
+                target = item.resolvingSymlinksInPath(); kind = .link
             } else if values?.isAliasFile == true, let resolved = try? URL(resolvingAliasFileAt: item, options: [.withoutUI, .withoutMounting]) {
-                target = resolved; isLink = true
+                target = resolved; kind = .link
+            } else if values?.isRegularFile == true, let app = AppOpener.app(of: item) {
+                target = app; kind = .opener; label = AppOpener.label(item)
             }
             guard target.pathExtension == "app" else { return nil }
-            var label = item.lastPathComponent
             if label.hasSuffix(".app") { label.removeLast(4) }
-            return Entry(url: item, target: target, isLink: isLink, label: label)
+            return Entry(url: item, target: target, kind: kind, label: label)
         }
     }
 
-    /// Makes the folder on disk match: renames it, adds and removes app links.
+    /// Makes the folder on disk match: renames it, adds and removes openers, and swaps links
+    /// left from before openers for openers. Returns the openers it wrote, which need icons.
     /// `base` is the Dock Folders folder; tests pass a temporary one.
-    static func sync(_ folder: DockFolder, in base: URL = root) throws {
+    @discardableResult
+    static func sync(_ folder: DockFolder, in base: URL = root) throws -> [Entry] {
         let fm = FileManager.default
         func at(_ name: String) -> URL { base.appending(path: name, directoryHint: .isDirectory) }
         let dir = at(folder.name)
@@ -239,25 +247,37 @@ enum FolderDisk {
         var done = Set<String>()
         for entry in entries(in: dir) {
             let key = AppKey.of(entry.target)
-            if let app = wanted[key], !done.contains(key), app.label == entry.label || !entry.isLink {
+            if entry.kind != .link, let app = wanted[key], !done.contains(key), app.label == entry.label || entry.kind == .app {
                 done.insert(key)
                 continue
             }
-            if entry.isLink { try fm.removeItem(at: entry.url) }   // never deletes a real app
+            if entry.kind != .app { try fm.removeItem(at: entry.url) }   // never deletes a real app
         }
+        var made: [Entry] = []
         for app in folder.apps where !done.contains(app.key) {
-            let name = numbered(safe(app.label, fallback: AppInfo.name(app.url))) { exists(dir.appending(path: $0)) }
-            try fm.createSymbolicLink(at: dir.appending(path: name), withDestinationURL: app.url)
+            let name = numbered(safe(app.label, fallback: AppInfo.name(app.url))) { exists(dir.appending(path: AppOpener.fileName($0))) }
+            let file = dir.appending(path: AppOpener.fileName(name))
+            try AppOpener.write(app.url, to: file)
+            made.append(Entry(url: file, target: app.url, kind: .opener, label: name))
             done.insert(app.key)
         }
+        return made
+    }
+
+    /// Every opener in the folder named `name`.
+    static func openers(in name: String) -> [Entry] {
+        entries(in: url(name)).filter { $0.kind == .opener }
+    }
+
+    /// True when the folder still holds links from before openers.
+    static func hasLinks(_ name: String) -> Bool {
+        entries(in: url(name)).contains { $0.kind == .link }
     }
 
     /// Writes the folder's icon, then moves the folder's modified date on, so Finder and other
     /// apps see the new icon. The Dock also needs its icon cache cleared (`DockPrefs.restartDock`).
     static func setIcon(_ image: NSImage?, name: String) {
-        let path = url(name).path
-        NSWorkspace.shared.setIcon(image, forFile: path, options: [])
-        try? FileManager.default.setAttributes([.modificationDate: Date.now], ofItemAtPath: path)
+        IconWriter.set(image, on: url(name))
     }
 
     /// Finder keeps a folder's own icon in a file named "Icon" plus a carriage return.

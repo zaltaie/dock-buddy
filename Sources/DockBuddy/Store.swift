@@ -800,8 +800,9 @@ final class Store {
             // A new icon on a folder the Dock shows only appears once the Dock restarts,
             // even when nothing else about the Dock changed (a switch to dark, say).
             var redrawnInDock = false
+            var made: [FolderDisk.Entry] = []
             for folder in folders {
-                try FolderDisk.sync(folder)
+                made += try FolderDisk.sync(folder)
                 if redrawAll || iconChanged(folder) || !FolderDisk.hasIcon(folder.name) {
                     FolderDisk.setIcon(FolderIcon.image(apps: folder.appURLs, look: folder.look), name: folder.name)
                     if folder.inDock && !folder.asStack { redrawnInDock = true }
@@ -823,11 +824,27 @@ final class Store {
             if touchesDock { DockPrefs.write(plan.dock) }
             if touchesDock || redrawnInDock { DockPrefs.restartDock() }
             load(keepingUndo: true)
+            updateOpeners(made: made)
             if !quietly { moment = Moment(kind: touchesDock ? .applied : .updated) }
         } catch {
             if let backup { try? FileManager.default.removeItem(at: backup) }   // the Dock didn't change, so there's nothing to go back to
             errorMessage = error.localizedDescription
         }
+    }
+
+    /// Gives each app in your folders its icon: new openers (`made`), links left from before
+    /// openers (swapped for openers here), and every opener after a switch between light and
+    /// dark. Folders change on disk only; the Dock shows them as they are, with no restart.
+    func updateOpeners(made: [FolderDisk.Entry] = []) {
+        let dark = Appearance.isDark, redrawAll = Prefs.openersDark != dark
+        var icons = made
+        for folder in saved {
+            guard let name = folder.savedName, FolderDisk.hasLinks(name) else { continue }
+            if let swapped = try? FolderDisk.sync(folder) { icons += swapped }
+        }
+        if redrawAll { icons = saved.compactMap(\.savedName).flatMap(FolderDisk.openers(in:)) }
+        AppOpener.drawIcons(icons.map { ($0.url, $0.target) }, dark: dark)
+        Prefs.openersDark = dark
     }
 
     /// Writing a folder's icon takes a quarter of a second, so it's only done when the icon

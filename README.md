@@ -47,8 +47,8 @@ That's it. Click Buddy in the menu bar to open your folders from anywhere.
 
 ## How it works
 
-Each folder is a real folder in `~/Dock Folders/<name>` holding symlinks to the apps (the apps never move, so updates keep working). Apply:
-1. syncs the links and renders the iOS-style icon (`FolderTileView` → `NSWorkspace.setIcon`). The icon is only written when it would look different: a new folder, another look, other apps among the first nine, or a switch between light and dark,
+Each folder is a real folder in `~/Dock Folders/<name>` holding a small file for each app (`AppOpener`). It wears the app's icon, and clicking it in the Dock has Dock Buddy open the app. Links would open the app without Dock Buddy, but macOS draws an arrow on every link in a Dock folder. The apps never move, so updates keep working. Apply:
+1. syncs those files and renders the iOS-style icon (`FolderTileView` → `NSWorkspace.setIcon`). The icon is only written when it would look different: a new folder, another look, other apps among the first nine, or a switch between light and dark,
 2. backs up the Dock to `~/Library/Application Support/Dock Folders/Backups/` (newest 30 kept),
 3. writes `persistent-apps` / `persistent-others` in `com.apple.dock` and restarts the Dock. A change that only touches the menu bar (or a folder that isn't in the Dock) skips this step and the backup: the Dock is left alone.
 

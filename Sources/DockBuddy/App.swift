@@ -268,6 +268,12 @@ enum LoginItem {
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let store = Store(canAutoApply: true)
+    /// Set when macOS started Dock Buddy to open an app from a Dock folder: no window then.
+    private var startedToOpenApps = false
+    private var launched = false
+    /// Apps from Dock folders that are still opening. Dock Buddy doesn't quit under them.
+    private var opening = 0
+    private var appearance: NSKeyValueObservation?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         #if DIRECT
@@ -281,6 +287,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Icons follow light and dark, and the menu bar's are drawn before its first click.
         IconCache.shared.followAppearance()
         IconCache.shared.warm(store.menuBarFolders.flatMap(\.appURLs))
+        // So do the apps' icons in your Dock folders.
+        store.updateOpeners()
+        appearance = NSApp.observe(\.effectiveAppearance) { [weak self] _, _ in
+            Task { @MainActor in self?.store.updateOpeners() }
+        }
         // With folders in the menu bar, Dock Buddy keeps running there after its window closes,
         // without an icon of its own in the Dock. Opening a window brings the icon back.
         let center = NotificationCenter.default
@@ -296,15 +307,53 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         // Opened at login: straight to the menu bar, no window.
         if Self.openedAtLogin, !store.menuBarFolders.isEmpty {
+            DispatchQueue.main.async { self.closeWindows() }
+        }
+        launched = true
+        if startedToOpenApps {
             DispatchQueue.main.async {
-                for window in NSApp.windows where self.isAppWindow(window) { window.close() }
+                self.closeWindows()   // in case SwiftUI showed it again
+                self.leaveDockIfWindowless()
+                self.finishOpening()
             }
         }
     }
 
-    /// Without a folder in the menu bar there's nothing left to click, so closing the window quits.
+    private func closeWindows() {
+        for window in NSApp.windows where isAppWindow(window) { window.close() }
+    }
+
+    /// Without a folder in the menu bar there's nothing left to click, so closing the window quits,
+    /// once any app it's opening is open.
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-        store.menuBarFolders.isEmpty
+        store.menuBarFolders.isEmpty && opening == 0 && !startedToOpenApps
+    }
+
+    /// An app clicked in a Dock folder (`AppOpener`): open it. When that's what started Dock
+    /// Buddy, its window closes before it's drawn: SwiftUI has shown it by now.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        for file in urls where AppOpener.isOpener(file) {
+            opening += 1
+            AppOpener.open(file) { [weak self] in
+                guard let self else { return }
+                self.opening -= 1
+                self.finishOpening()
+            }
+        }
+        if !launched, opening > 0 {
+            startedToOpenApps = true
+            closeWindows()
+        }
+    }
+
+    /// Started only to open an app, Dock Buddy quits once it's open, unless it lives in the menu
+    /// bar or you've opened its window since.
+    private func finishOpening() {
+        guard launched, startedToOpenApps, opening == 0 else { return }
+        startedToOpenApps = false
+        if store.menuBarFolders.isEmpty, !NSApp.windows.contains(where: { $0.isVisible && isAppWindow($0) }) {
+            NSApp.terminate(nil)
+        }
     }
 
     /// Opening the app again while it lives in the menu bar brings its window back.

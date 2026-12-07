@@ -1,5 +1,19 @@
 # Decisions
 
+## 2026-12-07: No arrows on apps in a Dock folder
+
+The owner: "can you improve icon when in folder remove tiny icon top right saying itll open, so it looks more seamless and clean".
+
+The small curved arrow was macOS's link badge: each folder held symlinks to its apps, and macOS draws the badge on every symlink and Finder alias. A custom icon on an alias didn't remove it (tested). Only a plain file with its own icon shows clean. Options: keep the links (the arrow stays; folders work without Dock Buddy), or Dock Buddy's own files. The owner picked **open through Dock Buddy**.
+
+- **Each app in a folder is an opener** (`AppOpener`): a small file wearing the app's icon, with the app's path and bundle ID inside as JSON. Clicking it in the Dock opens it with Dock Buddy, which opens the app. An app that moved is found again by its bundle ID.
+- **No extension**, so the Dock shows the plain name even with "Show all filename extensions" on. The type code `DBap` marks the file as Dock Buddy's (`com.zaltaie.dockbuddy.app-opener` in Info.plist; Finder calls it "Dock Buddy App Link"). A name with a dot gets a hidden `.dockbuddyapp` extension too, or macOS would read what follows the dot as the type.
+- **Icons**: the app's icon at 512 px in the current light or dark look, written off the main thread (about 0.1 s each). Redrawn when the Mac switches between light and dark while Dock Buddy is running. They don't follow the Tinted or Clear icon styles.
+- **Links from before are swapped for openers** when Dock Buddy starts. A real app kept in a folder is never touched.
+- **Started only to open an app, Dock Buddy shows no window.** SwiftUI shows the main window before the open arrives, so it's closed before it's drawn. Dock Buddy then stays in the menu bar if a folder is there, and quits otherwise. Measured with Calculator in test mode: 1.35 s opened directly, 1.43 s through a running Dock Buddy, 1.73 s when Dock Buddy also had to start (debug build).
+- **Costs, accepted:** folders stop opening apps if Dock Buddy is deleted (the uninstall steps delete the folders first); dragging an app out of a Dock folder gives you the opener, not the app.
+- Tests: `openersStandForTheirApps`, `syncSwapsLinksForOpeners`, `syncAddsRenamesAndRemovesOpeners`.
+
 ## 2026-12-07: The downloaded edition updates itself
 
 The owner: "implement and set it up, so its easy to set up, create all steps, what else have i missed for a public launch".
