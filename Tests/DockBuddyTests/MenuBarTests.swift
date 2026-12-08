@@ -264,4 +264,29 @@ struct MenuBarTests {
         #expect(deletes.allSatisfy { $0.contains("/bin/rm -f \"$(/usr/bin/getconf DARWIN_USER_CACHE_DIR)com.apple.dock.iconcache\"; exec") })
         #expect(!DockHelper.sandboxed && DockHelper.installed)   // outside the sandbox the app runs it itself
     }
+
+    /// The 2-second check reads the Dock only when a file date moved, so the dates must follow
+    /// every change: the Dock rewriting its settings, and an app added to a folder. Made-up files.
+    @Test func theCheckSeesEveryChange() throws {
+        let fm = FileManager.default
+        let base = fm.temporaryDirectory.appending(path: "dockbuddy-changes-\(UUID().uuidString)")
+        defer { try? fm.removeItem(at: base) }
+        let dock = base.appending(path: "com.apple.dock.plist"), root = base.appending(path: "Dock Folders")
+        let folder = root.appending(path: "Work")
+        try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data("a".utf8).write(to: dock)
+        func touch(_ url: URL, _ seconds: Double) throws {   // a clear step, whatever the disk's clock grain
+            try fm.setAttributes([.modificationDate: Date(timeIntervalSince1970: 1_000_000 + seconds)], ofItemAtPath: url.path)
+        }
+        try touch(dock, 0); try touch(root, 0); try touch(folder, 0)
+
+        let first = try #require(DockPrefs.changes(dock: dock, folders: root))
+        #expect(DockPrefs.changes(dock: dock, folders: root) == first, "nothing changed, so nothing is read")
+        try touch(dock, 10)
+        let afterDock = DockPrefs.changes(dock: dock, folders: root)
+        #expect(afterDock != first)
+        try Data().write(to: folder.appending(path: "Notes"))   // an app added to a folder
+        #expect(DockPrefs.changes(dock: dock, folders: root) != afterDock)
+        #expect(DockPrefs.changes(dock: nil, folders: root) == nil, "in the sandbox every check reads")
+    }
 }

@@ -16,7 +16,6 @@ struct FolderTileView: View {
         let cell = (many ? 200 : 292) * unit     // visible body of each small icon
         let gap = (many ? 44 : 56) * unit
         let drawn = cell * 1024 / 824            // app icons carry a transparent margin
-        let pixels = size >= 300 ? 512 : 256
 
         ZStack {
             // Crisp grain in the icon, a soft texture when small.
@@ -31,7 +30,7 @@ struct FolderTileView: View {
                                 .frame(width: cell, height: cell)
                                 .overlay {
                                     if i < apps.count {
-                                        AppIcon(url: apps[i], pixels: pixels)
+                                        AppIcon(url: apps[i])   // 256 px: sharp even in the icon on disk
                                             .frame(width: drawn, height: drawn)
                                     }
                                 }
@@ -83,14 +82,15 @@ struct LookSurface<S: InsettableShape>: View {
 // MARK: Colours (the only place colours are made)
 
 extension TileLook {
-    /// Glass follows light and dark: a white veil on a dark Dock, a grey one on a light Dock.
+    /// Glass follows light and dark: a white veil on a dark Dock, a grey one on a light Dock,
+    /// deep enough that the tile's edge still reads on a white Dock.
     /// A colour look runs from its first dot to its second; one dot shades itself.
     func fill(_ scheme: ColorScheme) -> LinearGradient {
         switch kind {
         case .glass where scheme == .dark:
             LinearGradient(colors: [.white.opacity(0.36), .white.opacity(0.22)], startPoint: .top, endPoint: .bottom)
         case .glass:
-            LinearGradient(colors: [.black.opacity(0.06), .black.opacity(0.13)], startPoint: .top, endPoint: .bottom)
+            LinearGradient(colors: [.black.opacity(0.09), .black.opacity(0.17)], startPoint: .top, endPoint: .bottom)
         case .paper:
             LinearGradient(colors: [Color(white: 0.98), Color(white: 0.89)], startPoint: .top, endPoint: .bottom)
         case .graphite:
@@ -108,7 +108,8 @@ extension TileLook {
         case .glass where scheme == .dark: .white.opacity(0.32)
         case .graphite: .white.opacity(0.12)
         case .color: .white.opacity(0.28)
-        case .glass, .paper: .black.opacity(0.08)
+        case .glass: .black.opacity(0.12)
+        case .paper: .black.opacity(0.08)
         }
     }
 
@@ -222,7 +223,6 @@ enum Grain {
 }
 
 extension Color {
-    static let live = Color.green       // the preview matches your Dock
     static let pending = Color.orange   // edits not applied yet
     static let dockLight = Color(red: 0.925, green: 0.925, blue: 0.935)   // behind the Dock preview, Light
     static let dockDark = Color(red: 0.105, green: 0.105, blue: 0.115)    // behind the Dock preview, Dark
@@ -241,14 +241,17 @@ enum Appearance {
 
 @MainActor
 enum FolderIcon {
-    /// 1024 px in the system's current look, ready for NSWorkspace.setIcon.
+    /// 512 px in the system's current look, ready for NSWorkspace.setIcon, which makes a 512 px
+    /// icon anyway (a 1024 px picture cost twice the disk and time for nothing). Drawn on the
+    /// 1024-point grid at half scale, so the grain stays as fine as it was.
     static func image(apps: [URL], look: TileLook) -> NSImage? {
         // Every small app has to be in the picture before it's drawn, so these don't wait.
-        for url in apps.prefix(9) { IconCache.shared.iconNow(url, pixels: 512) }
+        // They're the 256 px icons the window already shows.
+        for url in apps.prefix(9) { IconCache.shared.iconNow(url) }
         let renderer = ImageRenderer(content: FolderTileView(apps: apps, look: look, size: 1024)
             .environment(\.colorScheme, Appearance.isDark ? .dark : .light))
-        renderer.scale = 1
-        return renderer.nsImage
+        renderer.scale = 0.5
+        return renderer.cgImage.map { NSImage(cgImage: $0, size: NSSize(width: $0.width, height: $0.height)) }
     }
 }
 
@@ -286,7 +289,8 @@ final class IconCache {
     static let shared = IconCache()
     @ObservationIgnored private var images: [String: NSImage] = [:]
     @ObservationIgnored private var drawing: Set<String> = []
-    @ObservationIgnored private var watching: NSKeyValueObservation?
+    /// The look the kept icons were drawn in.
+    @ObservationIgnored private var drawnDark = Appearance.isDark
     /// Counts icons as they arrive. A view that was handed an empty image read it, so it draws again.
     private var arrived = 0
     /// Counts switches between light and dark, which every icon follows.
@@ -322,11 +326,13 @@ final class IconCache {
         for url in urls { _ = icon(url) }
     }
 
-    /// From here on, every icon is drawn again when the Mac switches between light and dark.
-    func followAppearance() {
-        watching = NSApp.observe(\.effectiveAppearance) { [weak self] _, _ in
-            Task { @MainActor in self?.switched += 1 }
-        }
+    /// The Mac's look changed. After a switch between light and dark every icon is drawn again,
+    /// and the old look's are let go rather than kept for the next switch.
+    func appearanceChanged() {
+        guard Appearance.isDark != drawnDark else { return }
+        drawnDark.toggle()
+        images.removeAll()
+        switched += 1
     }
 
     nonisolated static let finder = URL(fileURLWithPath: "/System/Library/CoreServices/Finder.app")

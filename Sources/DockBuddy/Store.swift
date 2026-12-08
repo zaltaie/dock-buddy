@@ -39,11 +39,14 @@ final class Store {
     @ObservationIgnored private var scanningApps = false
     /// True while an automatic Apply is waiting for you to finish.
     var applySoon = false
+    /// Whether the welcome shows the Dock preview: only on its pages that change your Dock.
+    var onboardingShowsDock = false
     /// Onboarding makes its own folders and applies them itself.
     var onboarding = false {
         didSet {
             guard oldValue, !onboarding else { return }
             drafts = []
+            onboardingShowsDock = false
             // Apply and Not Now both leave nothing waiting. Anything left is picks from a welcome
             // closed halfway, which were never yours to apply.
             if hasChanges {
@@ -69,8 +72,11 @@ final class Store {
     /// The window's, so Edit > Undo takes back edits that aren't applied yet.
     @ObservationIgnored var undoManager: UndoManager?
     @ObservationIgnored private var lastEdit: (action: String, at: Date)?
+    /// Checks for changes made in the Dock or in Finder every 2 seconds, only while Dock Buddy
+    /// is the front app. With another app in front it doesn't run, so it never wakes the Mac.
     @ObservationIgnored private var timer: Timer?
-    @ObservationIgnored private var observer: NSObjectProtocol?
+    /// When the Dock and the folders last changed, as of the last read (`DockPrefs.changes`).
+    @ObservationIgnored private var lastChanges: [Date]?
 
     var hasChanges: Bool { folders != saved }
     var canRestore: Bool { !DockPrefs.allBackups().isEmpty }
@@ -93,21 +99,29 @@ final class Store {
         load()
         guard canAutoApply else { return }   // a test's store reads once and is left alone
         scanApps()
-        // Live while you're here: follow changes made in the Dock or in Finder,
-        // and catch up whenever you come back.
-        timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { if NSApp?.isActive == true { self?.refresh() } }
+        // Live while you're here: catch up whenever you come back, then follow changes made in
+        // the Dock or in Finder until you leave.
+        let center = NotificationCenter.default
+        _ = center.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.cameBack() }
         }
-        timer?.tolerance = 0.5   // lets macOS line this up with its other wake-ups
-        observer = NotificationCenter.default.addObserver(
-            forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main
-        ) { [weak self] _ in
+        _ = center.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
-                self?.scanApps()
-                self?.followHelper()
-                self?.refresh()
+                self?.timer?.invalidate()
+                self?.timer = nil
             }
         }
+    }
+
+    private func cameBack() {
+        scanApps()
+        followHelper()
+        refresh(always: true)
+        timer?.invalidate()
+        timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.refresh() }
+        }
+        timer?.tolerance = 0.5   // lets macOS line this up with its other wake-ups
     }
 
     /// A store over a Dock you hand it, with no folders, that reads nothing from disk.
@@ -133,11 +147,12 @@ final class Store {
 
     // MARK: Loading
 
-    /// Reads the Dock and your folders. `keepingUndo` after your own Apply: Undo still
-    /// takes it back. Changes made outside the app clear it.
-    func load(keepingUndo: Bool = false) {
+    /// Reads the Dock and your folders, or takes them as a check just read them off the main
+    /// thread. `keepingUndo` after your own Apply: Undo still takes it back. Changes made
+    /// outside the app clear it.
+    func load(keepingUndo: Bool = false, dock: DockState? = nil, disk: [(name: String, apps: [AppItem])]? = nil) {
         generation += 1
-        base = DockPrefs.read()
+        base = dock ?? DockPrefs.read()
         meta = FolderDisk.readMeta()
         defer {   // after adopting folders made elsewhere, so their apps have places too
             home = HomeOrder.adding(meta.values.flatMap(\.removed),
@@ -148,7 +163,7 @@ final class Store {
         // stays put and Undo still knows it.
         let ids = Dictionary(folders.map { ($0.name, $0.id) } + saved.compactMap { f in f.savedName.map { ($0, f.id) } },
                              uniquingKeysWith: { a, _ in a })
-        saved = FolderDisk.scan().map { name, apps in
+        saved = (disk ?? FolderDisk.scan()).map { name, apps in
             let tile = base.others.first { DockTile.url(of: $0)?.path == FolderDisk.url(name).path }
             let data = tile?["tile-data"] as? [String: Any] ?? [:]
             var m = meta[name] ?? Self.adopt(apps, inDock: tile != nil, dockKeys: dockKeys,
@@ -189,29 +204,34 @@ final class Store {
         return FolderMeta(hideApps: true, removed: removed)
     }
 
-    private func refresh() {
-        // A read runs the helper, about 30 ms: too long for the main thread on a timer.
+    /// Catches up with the Dock and the folders on disk. A read starts the helper (about 8 ms)
+    /// and opens every app in your folders, so it's off the main thread, and the timer only
+    /// reads when a file date says something changed (`always` on coming back to the app).
+    private func refresh(always: Bool = false) {
         guard reachesDock, !readingDock else { return }
+        let changes = DockPrefs.changes()
+        guard always || changes == nil || changes != lastChanges else { return }
+        lastChanges = changes
         readingDock = true
         let started = generation
         Task { [weak self] in
-            let now = await Task.detached(priority: .utility) { DockPrefs.read() }.value
+            let (dock, disk) = await Task.detached(priority: .utility) { (DockPrefs.read(), FolderDisk.scan()) }.value
             guard let self else { return }
             self.readingDock = false
             // An Apply landed while this was reading: it's the Dock from before it.
             guard started == self.generation else { return }
-            self.refresh(to: now)
+            self.refresh(to: dock, disk: disk)
         }
     }
 
-    private func refresh(to now: DockState) {
+    private func refresh(to now: DockState, disk: [(name: String, apps: [AppItem])]) {
         // What the Dock shows, not the fields it adds itself: after every restart it gives each
         // tile a new GUID, which isn't a change made elsewhere and mustn't clear Undo.
         let moved = now.layout != base.layout
         if hasChanges {
             if now != base { base = now }   // keep your edits, show them over the Dock as it is
-        } else if moved || !Self.matches(FolderDisk.scan(), saved) {
-            load()
+        } else if moved || !Self.matches(disk, saved) {
+            load(dock: now, disk: disk)
         } else if now != base {
             base = now
         }
@@ -656,6 +676,72 @@ final class Store {
         selection = drafts.first?.id ?? folders.first?.id
     }
 
+    /// Apps in your Dock that aren't in a folder yet, in Dock order. Onboarding builds its
+    /// folders from these alone, so what it shows is your own Dock, tidied.
+    var looseDockApps: [URL] {
+        let filed = Set(folders.flatMap(\.apps).map(\.key))
+        var seen = Set<String>()
+        return base.apps.compactMap(DockTile.url(of:)).filter {
+            $0.pathExtension == "app" && !filed.contains(AppKey.of($0)) && seen.insert(AppKey.of($0)).inserted
+        }
+    }
+
+    /// Icons on the apps side of your Dock now, Finder aside (spaces don't count).
+    var dockIconCount: Int {
+        base.apps.filter { !(($0["tile-type"] as? String) ?? "").contains("spacer") }.count
+    }
+
+    /// Icons on the apps side once these picks are applied: their apps leave, and each new
+    /// folder adds one.
+    func dockIconCount(after picks: [Suggestion]) -> Int {
+        dockIconCount - picks.reduce(0) { $0 + $1.apps.count } + picks.filter { $0.into == nil }.count
+    }
+
+    /// One way to tidy your Dock: folders made only from apps already in it. Two apps make a
+    /// folder, or one when it goes into a folder you already have of that kind.
+    func tidy(_ way: Tidy) -> [Suggestion] {
+        let loose = looseDockApps
+        let homes = folderGroups()
+        func existing(_ group: AppGroup) -> DockFolder? { folders.first { homes[$0.id] == group } }
+        func offer(_ name: String, _ apps: [URL], into folder: DockFolder?, group: String) -> Suggestion? {
+            guard apps.count >= (folder == nil ? 2 : 1) else { return nil }
+            return Suggestion(name: folder?.displayName ?? name, apps: apps, into: folder?.id, group: group, inDock: apps.count)
+        }
+        func byKind(_ apps: [URL]) -> [Suggestion] {
+            var kinds: [AppGroup: [URL]] = [:], order: [AppGroup] = []
+            for url in apps {
+                guard let group = AppGroups.group(of: url) else { continue }
+                if kinds[group] == nil { order.append(group) }
+                kinds[group, default: []].append(url)
+            }
+            return order.compactMap { offer($0.name, kinds[$0] ?? [], into: existing($0), group: $0.name) }
+        }
+
+        let picks: [Suggestion]
+        switch way {
+        case .byKind:
+            picks = byKind(loose)
+        case .fewer:
+            picks = Tidy.families.compactMap { family in
+                let apps = loose.filter { AppGroups.group(of: $0).map(family.groups.contains) ?? false }
+                let folder = folders.first { AppGroup.fold($0.name) == AppGroup.fold(family.name) }
+                return offer(family.name, apps, into: folder, group: family.name)
+            }
+        case .favorites:
+            // The apps you open most stay in the Dock (Spotlight's use count; your Dock's
+            // order when there's none), and the rest go into folders by kind.
+            let uses = Dictionary(catalog.entries.map { ($0.key, $0.uses) }, uniquingKeysWith: max)
+            let ranked = loose.enumerated().sorted { a, b in
+                let (ua, ub) = (uses[AppKey.of(a.element)] ?? 0, uses[AppKey.of(b.element)] ?? 0)
+                return ua != ub ? ua > ub : a.offset < b.offset
+            }
+            let kept = Set(ranked.prefix(Tidy.favoriteCount).map { AppKey.of($0.element) })
+            picks = byKind(loose.filter { !kept.contains(AppKey.of($0)) })
+        }
+        // Biggest first; equal ones keep their order.
+        return picks.enumerated().sorted { ($0.element.apps.count, -$0.offset) > ($1.element.apps.count, -$1.offset) }.map(\.element)
+    }
+
     /// Not Now: leaves your Dock and your folders exactly as they were.
     func discardDrafts() {
         drafts = []
@@ -785,12 +871,21 @@ final class Store {
         applySoon = false
         guard hasChanges || !quietly else { return }
         normalizeNames()
-        base = DockPrefs.read()     // build on the Dock as it is right now
+        // Build on the Dock as it is right now. The same read is the backup, if one is needed.
+        let read = DockHelper.run("read")
+        // A Dock that couldn't be read is never written: the plan would be made against nothing.
+        // Nothing else is written either, and you're told, rather than folders made that the
+        // Dock never shows.
+        if reachesDock && read?.isEmpty != false {
+            errorMessage = "Dock Buddy couldn’t read your Dock’s settings, so nothing changed. Try again."
+            return
+        }
+        base = DockPrefs.state(of: read)
         let plan = plan()
         let touchesDock = reachesDock && changesDock(plan)
         // Before anything is written, so Restore Previous Dock has the Dock as it was.
         // A change that leaves the Dock alone has nothing to restore, and saves none.
-        let backup = touchesDock ? DockPrefs.backup() : nil
+        let backup = touchesDock ? read.flatMap(DockPrefs.backup) : nil
         do {
             for old in saved where index(of: old.id) == nil {
                 if let name = old.savedName { try FolderDisk.trash(name) }
@@ -821,7 +916,7 @@ final class Store {
                 }
                 FolderDisk.writeMeta(kept)
             }
-            if touchesDock { DockPrefs.write(plan.dock) }
+            if touchesDock && !DockPrefs.write(plan.dock) { throw DockNotWritten() }
             if touchesDock || redrawnInDock { DockPrefs.restartDock() }
             load(keepingUndo: true)
             updateOpeners(made: made)
@@ -940,6 +1035,12 @@ final class Store {
         }
         return names
     }
+}
+
+/// The helper couldn't write the Dock's settings. Apply stops before the Dock restarts, and
+/// your changes stay waiting, so Apply can try again.
+struct DockNotWritten: LocalizedError {
+    var errorDescription: String? { "Dock Buddy couldn’t write your Dock’s settings. Try again." }
 }
 
 struct Moment: Equatable {

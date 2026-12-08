@@ -39,7 +39,7 @@ private final class CheckForUpdatesModel: ObservableObject {
     }
 }
 
-/// Settings → Updates.
+/// Settings → General → Updates.
 struct UpdateSettings: View {
     @State private var automatic = Updates.updater.automaticallyChecksForUpdates
 

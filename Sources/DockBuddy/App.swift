@@ -90,16 +90,24 @@ struct DockBuddyApp: App {
     }
 }
 
+/// Settings, in three panes as a Mac settings window has them: General, Folders, Menu Bar.
+/// The window takes each pane's height and its title follows the pane.
 struct SettingsView: View {
+    var body: some View {
+        TabView {
+            Tab("General", systemImage: "gearshape") { GeneralSettings() }
+            Tab("Folders", systemImage: "folder") { FolderSettings() }
+            Tab("Menu Bar", systemImage: "menubar.rectangle") { MenuBarSettings() }
+        }
+    }
+}
+
+/// How changes reach your Dock, sounds, the Dock preview, and (by edition) the helper or updates.
+private struct GeneralSettings: View {
     @Environment(Store.self) private var store
     @AppStorage(Prefs.autoApply, store: Prefs.store) private var autoApply = true
     @AppStorage(Prefs.sounds, store: Prefs.store) private var playSounds = true
-    @AppStorage(Prefs.menuBarIcon, store: Prefs.store) private var menuBarIcon = MenuBarIcon.buddy
-    @AppStorage(Prefs.launcherSize, store: Prefs.store) private var launcherSize = LauncherSize.medium
     @AppStorage(Prefs.dockBackground, store: Prefs.store) private var dockBackground = DockBackground.automatic
-    @State private var newLook = Prefs.newFolderLook
-    @State private var openAtLogin = LoginItem.isOn
-    @State private var loginProblem: String?
 
     var body: some View {
         Form {
@@ -121,6 +129,37 @@ struct SettingsView: View {
             }
 
             Section {
+                Picker("Background", selection: $dockBackground) {
+                    ForEach(DockBackground.allCases) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .accessibilityIdentifier("settings-dock-background")
+            } header: {
+                Text("Dock Preview")
+            } footer: {
+                Text("Automatic follows light and dark mode.")
+                    .foregroundStyle(.secondary)
+            }
+
+            if DockHelper.sandboxed { HelperSettings() }
+
+            #if DIRECT
+            UpdateSettings()
+            #endif
+        }
+        .settingsPane()
+        .onChange(of: autoApply) { store.scheduleApply() }   // turning it on applies what's waiting
+    }
+}
+
+/// The look new folders start with, and the suggestions you've hidden.
+private struct FolderSettings: View {
+    @Environment(Store.self) private var store
+    @State private var newLook = Prefs.newFolderLook
+
+    var body: some View {
+        Form {
+            Section {
                 HStack {
                     Text("Look")
                     Spacer()
@@ -139,19 +178,6 @@ struct SettingsView: View {
             }
 
             Section {
-                Picker("Background", selection: $dockBackground) {
-                    ForEach(DockBackground.allCases) { Text($0.title).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                .accessibilityIdentifier("settings-dock-background")
-            } header: {
-                Text("Dock Preview")
-            } footer: {
-                Text("Automatic follows light and dark mode.")
-                    .foregroundStyle(.secondary)
-            }
-
-            Section {
                 Button("Show Hidden Suggestions") {
                     withAnimation(.snappy) { store.showHiddenSuggestions() }
                 }
@@ -163,9 +189,28 @@ struct SettingsView: View {
                 Text("Suggestions you hide, and apps you remove from a folder, aren’t offered again.")
                     .foregroundStyle(.secondary)
             }
+        }
+        .settingsPane()
+        .onChange(of: newLook) { Prefs.newFolderLook = newLook }
+    }
 
-            if DockHelper.sandboxed { HelperSettings() }
+    /// Something to show in the look's swatches: your first folder's apps, or a few everyone has.
+    private var sampleApps: [URL] {
+        store.folders.first { !$0.apps.isEmpty }?.appURLs
+            ?? ["Notes", "Calendar", "Music", "Maps"].map { URL(fileURLWithPath: "/System/Applications/\($0).app") }
+    }
+}
 
+/// Your folders in the menu bar: all in or out, the icon, the size of the apps, and login.
+private struct MenuBarSettings: View {
+    @Environment(Store.self) private var store
+    @AppStorage(Prefs.menuBarIcon, store: Prefs.store) private var menuBarIcon = MenuBarIcon.buddy
+    @AppStorage(Prefs.launcherSize, store: Prefs.store) private var launcherSize = LauncherSize.medium
+    @State private var openAtLogin = LoginItem.isOn
+    @State private var loginProblem: String?
+
+    var body: some View {
+        Form {
             Section {
                 Toggle("Show folders in the menu bar", isOn: Binding(  // copy-lint: ignore caps - macOS settings rows use sentence case, as System Settings does
                     get: { store.folders.contains(where: \.inMenuBar) },
@@ -191,33 +236,26 @@ struct SettingsView: View {
                     Toggle("Open at login", isOn: $openAtLogin)  // copy-lint: ignore caps - macOS settings rows use sentence case, as System Settings does
                         .accessibilityIdentifier("settings-login")
                 }
-            } header: {
-                Text("Menu Bar")
             } footer: {
                 Text(loginProblem ?? "Each folder has its own Show in menu bar switch. Dock Buddy stays in the menu bar after you close its window.")  // copy-lint: ignore length - two facts the menu bar changes, said once here
                     .foregroundStyle(.secondary)
             }
-
-            #if DIRECT
-            UpdateSettings()
-            #endif
         }
-        .formStyle(.grouped)
-        .onChange(of: autoApply) { store.scheduleApply() }   // turning it on applies what's waiting
-        .onChange(of: newLook) { Prefs.newFolderLook = newLook }
+        .settingsPane()
         .onChange(of: openAtLogin) {
             guard openAtLogin != LoginItem.isOn else { return }
             loginProblem = LoginItem.set(openAtLogin)
             openAtLogin = LoginItem.isOn
         }
-        .frame(width: 480)
-        .fixedSize()
     }
+}
 
-    /// Something to show in the look's swatches: your first folder's apps, or a few everyone has.
-    private var sampleApps: [URL] {
-        store.folders.first { !$0.apps.isEmpty }?.appURLs
-            ?? ["Notes", "Calendar", "Music", "Maps"].map { URL(fileURLWithPath: "/System/Applications/\($0).app") }
+private extension View {
+    /// One width for every pane, and each pane's own height, so the window fits it.
+    func settingsPane() -> some View {
+        formStyle(.grouped)
+            .frame(width: 480)
+            .fixedSize()
     }
 }
 
@@ -256,7 +294,7 @@ enum LoginItem {
 @MainActor private func showPrivacyPolicy() {
     let alert = NSAlert()
     alert.messageText = "Dock Buddy Collects No Data"
-    #if DIRECT   // the downloaded edition checks GitHub for updates (Settings → Updates)
+    #if DIRECT   // the downloaded edition checks GitHub for updates (Settings → General → Updates)
     alert.informativeText = "No account, no analytics and no ads. Your folders and settings stay on this Mac and are never shared. It goes online only to check for updates, which you can turn off in Settings."  // copy-lint: ignore length - the privacy policy, in full (5.1.1(i))
     #else
     alert.informativeText = "No account, no analytics, no ads, and no internet connection. Your folders and settings stay on this Mac and are never shared."
@@ -284,13 +322,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             NSApp.appearance = NSAppearance(named: look == "dark" ? .darkAqua : .aqua)
         }
         #endif
-        // Icons follow light and dark, and the menu bar's are drawn before its first click.
-        IconCache.shared.followAppearance()
+        // The menu bar's icons are drawn before its first click.
         IconCache.shared.warm(store.menuBarFolders.flatMap(\.appURLs))
-        // So do the apps' icons in your Dock folders.
+        // Icons follow light and dark: the app's own, and the apps' icons in your Dock folders.
         store.updateOpeners()
         appearance = NSApp.observe(\.effectiveAppearance) { [weak self] _, _ in
-            Task { @MainActor in self?.store.updateOpeners() }
+            Task { @MainActor in
+                IconCache.shared.appearanceChanged()
+                self?.store.updateOpeners()
+            }
         }
         // With folders in the menu bar, Dock Buddy keeps running there after its window closes,
         // without an icon of its own in the Dock. Opening a window brings the icon back.

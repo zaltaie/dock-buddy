@@ -80,14 +80,16 @@ enum AppOpener {
         alert.runModal()
     }
 
-    /// Draws each opener's icon: its app's icon, light or dark. About 0.1 s each, so off the
-    /// main thread, one after another. The Dock shows each one as it lands.
+    /// Draws each opener's icon: its app's icon, light or dark, at 256 px. That's sharp at the
+    /// biggest size a Dock folder shows its apps, and a third of the disk of 512 px (about 90 KB
+    /// an app, not 260 KB). About 25 ms each, off the main thread, one after another. The Dock
+    /// shows each one as it lands.
     static func drawIcons(_ openers: [(file: URL, app: URL)], dark: Bool) {
         guard !openers.isEmpty else { return }
         queue.async {
             for opener in openers where isOpener(opener.file) {   // still there, still an opener
                 let icon = NSWorkspace.shared.icon(forFile: opener.app.path)
-                IconWriter.set(IconCache.rasterize(icon, size: NSSize(width: 512, height: 512), dark: dark), on: opener.file)
+                IconWriter.set(IconCache.rasterize(icon, size: NSSize(width: 256, height: 256), dark: dark), on: opener.file)
             }
         }
     }

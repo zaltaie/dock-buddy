@@ -9,6 +9,10 @@ struct Buddy: View {
     var mood: Mood = .calm
     /// Where the eyes look, from -1 to 1 on each axis.
     var gaze: CGSize = .zero
+    /// Hops once as it appears.
+    var greets = false
+    /// Hops each time this changes: the welcome passes its page, so Buddy hops on each one.
+    var nudge = 0
     @State private var blinking = false
     @State private var hops = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -34,6 +38,12 @@ struct Buddy: View {
         .contentShape(Rectangle())
         .onTapGesture { hop() } // design-lint: ignore tap-gesture - a toy; the hop is the feedback and nothing depends on it
         .onChange(of: mood) { if mood == .happy { hop() } }
+        .onChange(of: nudge) { hop() }
+        .task {
+            guard greets else { return }
+            try? await Task.sleep(for: .milliseconds(320))
+            hop()
+        }
         .task(id: reduceMotion) { await blinkNowAndThen() }
         .accessibilityHidden(true)
     }
@@ -82,8 +92,11 @@ struct Buddy: View {
     }
 }
 
-/// Points Buddy's eyes at the pointer anywhere in `space`.
-struct Gaze {
+/// Points Buddy's eyes at the pointer anywhere in `space`. A class the page writes as the
+/// pointer moves (`tracksPointer`): only the view that reads it (`WatchingBuddy`) redraws,
+/// not the whole page under it, many times a second.
+@MainActor @Observable
+final class Gaze {
     var pointer: CGPoint?
     var center: CGPoint = .zero
 
@@ -96,6 +109,41 @@ struct Gaze {
     }
 }
 
+/// Buddy, its eyes on the pointer anywhere in the coordinate space named `space`. The pointer
+/// is read here, so this is all that redraws as it moves.
+struct WatchingBuddy: View {
+    let gaze: Gaze
+    let space: String
+    var size: CGFloat
+    var mood: Buddy.Mood = .calm
+    /// Where the eyes look instead of at the pointer, when set: a glance down at the Dock, say.
+    var fixed: CGSize? = nil
+    /// Where the eyes rest while the pointer is away.
+    var resting: CGSize = .zero
+    var greets = false
+    var nudge = 0
+
+    var body: some View {
+        Buddy(size: size, mood: mood, gaze: fixed ?? (gaze.pointer == nil ? resting : gaze.direction),
+              greets: greets, nudge: nudge)
+            .onGeometryChange(for: CGPoint.self) { proxy in
+                let frame = proxy.frame(in: .named(space))
+                return CGPoint(x: frame.midX, y: frame.midY)
+            } action: { gaze.center = $0 }
+    }
+}
+
+extension View {
+    /// Tells `gaze` where the pointer is over this view, in a coordinate space named `space`.
+    /// Writing it doesn't redraw this view; only a `WatchingBuddy` inside reads it.
+    func tracksPointer(_ gaze: Gaze, in space: String) -> some View {
+        coordinateSpace(.named(space))
+            .onContinuousHover(coordinateSpace: .named(space)) { phase in
+                if case .active(let point) = phase { gaze.pointer = point } else { gaze.pointer = nil }
+            }
+    }
+}
+
 // The character's own colours, from the app icon.
 extension Color {
     static let buddyBody = Color.white
@@ -104,4 +152,9 @@ extension Color {
     static let tuckedBlue = Color(red: 0.239, green: 0.545, blue: 1)
     static let tuckedPink = Color(red: 1, green: 0.31, blue: 0.545)
     static let tuckedYellow = Color(red: 1, green: 0.788, blue: 0.2)
+    // The same three as solid icon tiles, deepened so a white symbol on them reaches 3:1
+    // (blue 3.9:1, pink 3.7:1); the yellow carries Buddy's black eye colour instead (12:1).
+    static let iconBlue = Color(red: 0.184, green: 0.486, blue: 0.965)
+    static let iconPink = Color(red: 0.941, green: 0.247, blue: 0.494)
+    static let iconYellow = tuckedYellow
 }

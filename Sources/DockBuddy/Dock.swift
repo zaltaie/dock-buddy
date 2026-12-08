@@ -105,19 +105,41 @@ enum TestMode {
 /// Reads and writes the Dock's preferences, the same ones `defaults` edits. Everything goes
 /// through the helper's three commands (`DockHelper`), in both editions.
 enum DockPrefs {
-    static func read() -> DockState {
-        let plist = DockHelper.dock() ?? [:]
+    static func read() -> DockState { state(of: DockHelper.run("read")) }
+
+    /// The Dock's tiles, from what the helper's `read` printed (`defaults export`).
+    static func state(of data: Data?) -> DockState {
+        let plist = data.flatMap { try? PropertyListSerialization.propertyList(from: $0, format: nil) as? [String: Any] } ?? [:]
         return DockState(apps: plist["persistent-apps"] as? [[String: Any]] ?? [],
                          others: plist["persistent-others"] as? [[String: Any]] ?? [])
     }
 
+    /// The Dock's settings file, which the Dock rewrites whenever it changes. Out of reach in
+    /// the App Sandbox, where only the helper can see it.
+    private static let file: URL? = DockHelper.sandboxed ? nil
+        : TestMode.dockFile ?? FileManager.default.homeDirectoryForCurrentUser.appending(path: "Library/Preferences/com.apple.dock.plist")
+
+    /// When the Dock's settings and the folders last changed: a few file dates, read in
+    /// microseconds. The 2-second check compares these before it starts the helper. Nil in the
+    /// sandbox, where the Dock's file can't be seen, so there every check reads the Dock.
+    static func changes(dock file: URL? = file, folders root: URL = FolderDisk.root) -> [Date]? {
+        let fm = FileManager.default
+        // Asked of the file system each time: a URL keeps the values it was given, so the same
+        // URL asked twice could miss a change.
+        func modified(_ url: URL) -> Date? { (try? fm.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date }
+        guard let file, let dock = modified(file) else { return nil }
+        let folders = (try? fm.contentsOfDirectory(at: root, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])) ?? []
+        return [dock, modified(root) ?? .distantPast] + folders.compactMap(modified).sorted()
+    }
+
     /// The helper takes the Dock's settings whole, so this starts from all of them as they are now.
-    static func write(_ state: DockState) {
-        guard var all = DockHelper.dock() else { return }
+    /// False when the Dock's settings couldn't be read or written: the Dock is as it was.
+    static func write(_ state: DockState) -> Bool {
+        guard var all = DockHelper.dock() else { return false }
         all["persistent-apps"] = state.apps
         all["persistent-others"] = state.others
-        guard let data = try? PropertyListSerialization.data(fromPropertyList: all, format: .xml, options: 0) else { return }
-        DockHelper.run("write", input: data)
+        guard let data = try? PropertyListSerialization.data(fromPropertyList: all, format: .xml, options: 0) else { return false }
+        return DockHelper.run("write", input: data) != nil
     }
 
     /// Restarts the Dock. The helper first deletes the Dock's own icon cache: the Dock keeps a
@@ -129,15 +151,14 @@ enum DockPrefs {
         FolderDisk.home.appending(path: "Library/Application Support/Dock Folders/Backups", directoryHint: .isDirectory)
     }
 
-    /// Saves the whole Dock before every change. Keeps the newest 30.
-    @discardableResult
-    static func backup() -> URL {
+    /// Saves the whole Dock (`data`, as the helper read it) before every change. Keeps the newest 30.
+    static func backup(_ data: Data) -> URL? {
         let fm = FileManager.default
         try? fm.createDirectory(at: backups, withIntermediateDirectories: true)
         let stamp = Date.now.formatted(.iso8601.year().month().day().time(includingFractionalSeconds: false))
             .replacingOccurrences(of: ":", with: ".")
         let file = backups.appending(path: "Dock \(stamp).plist")
-        try? DockHelper.run("read")?.write(to: file)
+        guard (try? data.write(to: file)) != nil else { return nil }
         for old in allBackups().dropFirst(30) { try? fm.removeItem(at: old) }
         return file
     }

@@ -7,8 +7,8 @@ The downloadable edition ships as a notarized DMG on GitHub Releases. Everyone's
 1. **Write what's new** in `Documentation/RELEASE_NOTES.md`: a few lines starting with `- `, one change each, in plain words. People see them in the update window and on the release page.
 2. **Raise the version** in `Resources/Version.xcconfig`. Raise `MARKETING_VERSION` (1.0 → 1.1, or 1.0.1 for fixes) and always raise `CURRENT_PROJECT_VERSION` by one. Sparkle compares that number, so a copy only updates to a higher one. The Mac App Store build reads the same file.
 3. **Commit and push** to `main`.
-4. **Build:** `./build.sh --dmg`. It archives the DockBuddyDirect target and has Xcode sign it with Developer ID. Then it sends it to Apple and waits until Apple notarizes it (a few minutes; up to an hour), and packs `build/Dock-Buddy.dmg`.
-5. **Try it:** open the DMG, drag Dock Buddy to Applications, open it. Check Dock Buddy → Check for Updates… says you're up to date.
+4. **Build:** `./build.sh --dmg`. It archives the DockBuddyDirect target and has Xcode sign it with Developer ID. Then it sends it to Apple and waits until Apple notarizes it (a few minutes; up to an hour), and packs `build/Dock-Buddy.dmg`, which opens to the orange drag-to-Applications window (`Tools/dmg`).
+5. **Try it:** open the DMG (the art fills the window and both icons sit on it, their names readable), drag Dock Buddy to Applications, open it. Check Dock Buddy → Check for Updates… says you're up to date.
 6. **Publish:** `./build.sh --release`. It checks that the DMG holds this version and signs the update feed (`appcast.xml`) with the update key. Then it creates release `v<version>` with both files. Within a day, every copy out there offers the update.
 
 The download link never changes: https://github.com/zaltaie/dock-buddy/releases/latest/download/Dock-Buddy.dmg

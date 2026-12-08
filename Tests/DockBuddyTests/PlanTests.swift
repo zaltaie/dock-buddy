@@ -233,9 +233,9 @@ struct PlanTests {
         #expect(try FolderDisk.sync(folder, in: base).isEmpty, "nothing left to swap")
     }
 
-    @Test func iconRendersAt1024() throws {
+    @Test func iconRendersAt512() throws {
         let image = try #require(FolderIcon.image(apps: [URL(fileURLWithPath: "/System/Applications/Notes.app")], look: .glass))
-        #expect(image.size == NSSize(width: 1024, height: 1024))
+        #expect(image.size == NSSize(width: 512, height: 512), "the size setIcon writes")
     }
 
     @Test func reorderingFoldersReordersTheirTilesOnly() throws {
@@ -650,5 +650,70 @@ struct EditingTests {
         let id = store.newFolder(apps: [URL(fileURLWithPath: "/System/Applications/Messages.app")], name: "Social")
         let offered = store.suggestedApps(for: id).map(AppKey.of)
         #expect(offered == [AppKey.of(URL(fileURLWithPath: "/System/Applications/FaceTime.app"))])
+    }
+}
+
+/// The welcome's three ways to tidy, on the made-up Dock: 12 apps and a space.
+@MainActor
+struct TidyTests {
+    private func app(_ name: String) -> URL { URL(fileURLWithPath: "/System/Applications/\(name).app") }
+    private func names(_ picks: [Suggestion]) -> [String: Set<String>] {
+        Dictionary(uniqueKeysWithValues: picks.map { ($0.name, Set($0.apps.map(AppInfo.name))) })
+    }
+
+    @Test func everyWayUsesOnlyAppsInYourDock() {
+        let store = Store.sample()
+        let dock = Set(store.base.apps.compactMap(DockTile.appKey(of:)))
+        #expect(store.dockIconCount == 12, "the space isn't an icon")
+        for way in Tidy.allCases {
+            let picks = store.tidy(way)
+            let keys = picks.flatMap(\.apps).map(AppKey.of)
+            #expect(!picks.isEmpty, "\(way.title) makes a folder")
+            #expect(keys.allSatisfy(dock.contains), "\(way.title) only uses Dock apps")
+            #expect(keys.count == Set(keys).count, "\(way.title) puts no app in two folders")
+            #expect(picks.allSatisfy { $0.apps.count >= 2 && $0.into == nil })
+        }
+    }
+
+    @Test func byKindMakesAFolderForEachKind() {
+        let store = Store.sample()
+        let picks = store.tidy(.byKind)
+        #expect(names(picks) == ["Productivity": ["Notes", "Calendar", "Reminders", "Freeform"],
+                                 "Social": ["Messages", "FaceTime", "Mail", "Contacts"]])
+        #expect(store.dockIconCount(after: picks) == 6)   // 12 − 8 apps + 2 folders
+    }
+
+    @Test func fewerFoldersMakesBroadOnes() {
+        let store = Store.sample()
+        let picks = store.tidy(.fewer)
+        #expect(names(picks) == ["Work": ["Notes", "Messages", "Calendar", "FaceTime", "Reminders", "Mail", "Contacts", "Freeform"],
+                                 "Media": ["Maps", "Music", "Photos", "Books"]])
+        #expect(store.dockIconCount(after: picks) == 2)
+    }
+
+    @Test func keepFavoritesLeavesYourMostUsedApps() {
+        // With no use counts, your Dock's first six stay.
+        let plain = Store.sample()
+        #expect(names(plain.tidy(.favorites)) == ["Social": ["Mail", "Contacts"]])
+
+        let used = ["Mail": 90, "Contacts": 80, "Freeform": 70, "Music": 60, "Photos": 50, "Books": 40]
+        let entries = used.map { name, uses in
+            AppCatalog.Entry(url: app(name), key: AppKey.of(app(name)), group: AppGroups.group(of: app(name)) ?? .utilities,
+                             lastUsed: .now, uses: uses)
+        }
+        let store = Store(dock: Store.sample().base, catalog: AppCatalog(entries: entries, scanned: .now))
+        let picks = store.tidy(.favorites)
+        #expect(names(picks) == ["Productivity": ["Notes", "Calendar", "Reminders"], "Social": ["Messages", "FaceTime"]])
+        #expect(!picks.flatMap(\.apps).map(AppInfo.name).contains { used[$0] != nil }, "favorites stay out")
+    }
+
+    @Test func aFolderYouHaveTakesItsKind() {
+        let store = Store.sample()
+        let social = store.newFolder(apps: [app("Messages")], name: "Social")
+        let picks = store.tidy(.byKind)
+        let into = picks.first { $0.into == social }
+        #expect(into.map { Set($0.apps.map(AppInfo.name)) } == ["FaceTime", "Mail", "Contacts"])
+        #expect(!picks.flatMap(\.apps).contains(app("Messages")), "an app already in a folder isn't offered")
+        #expect(store.dockIconCount(after: picks) == store.dockIconCount - 3 - 4 + 1)
     }
 }

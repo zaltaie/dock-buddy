@@ -9,6 +9,7 @@
 #   ./build.sh --dmg       build/Dock-Buddy.dmg to share: the edition people download (no sandbox, no
 #                          helper, updates itself with Sparkle), signed with the team's Developer ID
 #                          and notarized by Apple, so it opens on any Mac with macOS 26 without a warning.
+#                          It opens to a window with the app, Applications and art (Tools/dmg).
 #   ./build.sh --release   publish build/Dock-Buddy.dmg as GitHub release v<version>, with the signed
 #                          appcast.xml that tells everyone's copy about it. Steps: Documentation/RELEASING.md
 #
@@ -77,11 +78,9 @@ if (( DMG )); then
   NOTARIZED="build/notarized/Dock Buddy.app"
   xcrun stapler validate "$NOTARIZED"
   spctl --assess --type execute "$NOTARIZED"
-  # The app and a link to Applications, to drag it onto.
-  mkdir -p build/dmg
-  cp -R "$NOTARIZED" build/dmg/
-  ln -s /Applications build/dmg/Applications
-  hdiutil create -volname "Dock Buddy" -srcfolder build/dmg -fs HFS+ -format ULFO -ov build/Dock-Buddy.dmg >/dev/null
+  # The window people see: the app, a link to Applications to drag it onto, and the art between
+  # them (Tools/dmg).
+  Tools/dmg/make-dmg.sh "$NOTARIZED" build/Dock-Buddy.dmg >/dev/null
   echo "Built build/Dock-Buddy.dmg (Dock Buddy $VERSION, build $BUILD, notarized). Publish it: ./build.sh --release"
   exit 0
 fi
@@ -132,8 +131,9 @@ XML
   exit 0
 fi
 
-# Universal: macOS 26 still runs on some Intel Macs.
-ARCHS=(--arch arm64 --arch x86_64)
+# Universal: macOS 26 still runs on some Intel Macs. Optimized for size: the app waits on the
+# disk and SwiftUI, not on its own code, and -Osize makes the binary a tenth smaller.
+ARCHS=(--arch arm64 --arch x86_64 -Xswiftc -Osize)
 swift build -c release $ARCHS
 BIN="$(swift build -c release $ARCHS --show-bin-path)/DockBuddy"
 
@@ -142,6 +142,7 @@ APP="$OUT/Dock Buddy.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/DockBuddy"
+strip "$APP/Contents/MacOS/DockBuddy"   # symbols are for the debugger: 8.8 MB → 3 MB, as Xcode's archive strips
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 cp Resources/PrivacyInfo.xcprivacy "$APP/Contents/Resources/"   # collects nothing, tracks no one
 # Info.plist names Xcode build settings; fill them in. local.dockbuddy keeps the settings of the

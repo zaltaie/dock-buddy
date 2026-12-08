@@ -13,7 +13,8 @@
   ],
   "tokenFiles": [
     "Sources/DockBuddy/FolderTile.swift",
-    "Sources/DockBuddy/Buddy.swift"
+    "Sources/DockBuddy/Buddy.swift",
+    "Sources/DockBuddy/Theme.swift"
   ],
   "spacing": [
     0,

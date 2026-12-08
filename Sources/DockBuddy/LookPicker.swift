@@ -66,7 +66,7 @@ struct Swatch: View {
             .scaleEffect(hovering ? 1.12 : 1)
             .contentShape(Circle())
         }
-        .buttonStyle(.plain) // design-lint: ignore plain-button - a color swatch; it grows on hover and rings when chosen
+        .buttonStyle(.press)   // grows on hover, sinks while pressed, rings when chosen
         .onHover { over in withAnimation(.snappy(duration: 0.15)) { hovering = over } }
         .accessibilityAddTraits(selected ? .isSelected : [])
     }

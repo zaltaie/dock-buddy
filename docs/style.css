@@ -316,6 +316,13 @@ code {
   color: var(--mark);
 }
 
+.dmg {
+  width: 100%;
+  max-width: 560px;
+  height: auto;
+  margin-top: 40px;
+}
+
 .steps-after {
   margin-top: 36px;
   font-size: 1.1875rem;

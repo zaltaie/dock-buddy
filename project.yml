@@ -16,6 +16,11 @@ settings:
     CODE_SIGN_STYLE: Automatic
     SWIFT_VERSION: "5.0"
     MACOSX_DEPLOYMENT_TARGET: "26.0"
+    DEAD_CODE_STRIPPING: YES   # code nothing calls is left out of the binary
+  configs:
+    # Smaller rather than faster: the app waits on the disk and SwiftUI, not on its own code.
+    Release:
+      SWIFT_OPTIMIZATION_LEVEL: -Osize
 packages:
   # Updates for the downloaded edition only. The Mac App Store edition must get its updates from
   # the store (App Review 2.4.5(vii)), so DockBuddy doesn't link it.

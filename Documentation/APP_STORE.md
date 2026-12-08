@@ -86,7 +86,7 @@ To review the main flow:
 2. Connect to Your Dock asks you to install a helper: click Install Helper… and save the file in the standard save panel. It goes to the app's own Application Scripts folder, and the app runs it with NSUserUnixTask.
 3. The next step shows this Mac's Dock sorted into folders by kind (click one to leave it out). Click Apply. The Dock restarts with the folders. File > Restore Previous Dock puts the Dock back as it was.
 
-About the helper: it's a short shell script the person installs with that click. It has three fixed commands and takes nothing else from the app: "defaults export com.apple.dock -", "defaults import com.apple.dock -" and "killall Dock" (after deleting the Dock's own icon cache, com.apple.dock.iconcache in the user cache folder, so a folder's new icon shows). Settings > Dock > Show in Finder shows the file, and moving it to the Trash turns the feature off. Nothing is installed without that click and nothing is downloaded.
+About the helper: it's a short shell script the person installs with that click. It has three fixed commands and takes nothing else from the app: "defaults export com.apple.dock -", "defaults import com.apple.dock -" and "killall Dock" (after deleting the Dock's own icon cache, com.apple.dock.iconcache in the user cache folder, so a folder's new icon shows). Settings > General > Dock > Show in Finder shows the file, and moving it to the Trash turns the feature off. Nothing is installed without that click and nothing is downloaded.
 
 Without the helper (choose Not Now), the app still works: folders open from the Dock Buddy icon in the menu bar.
 

@@ -6,6 +6,7 @@ struct ContentView: View {
     @Environment(\.openWindow) private var openWindow
     @Environment(\.undoManager) private var undoManager
     @AppStorage(Prefs.onboarded, store: Prefs.store) private var onboarded = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         @Bindable var store = store
@@ -16,7 +17,13 @@ struct ContentView: View {
         }
         // The Dock preview sits along the window's bottom edge on its own opaque surface, with
         // its own top hairline (it can be dark in a light window), so no scroll edge effect is needed.
-        .safeAreaInset(edge: .bottom, spacing: 0) { DockBand() }
+        // The welcome shows it only on the pages that change your Dock; there it rises into view.
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if onboarded || store.onboardingShowsDock {
+                DockBand()
+                    .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+            }
+        }
         .toolbar {
             if onboarded {
                 ToolbarItem(placement: .primaryAction) {
@@ -33,9 +40,17 @@ struct ContentView: View {
                 ToolbarItemGroup(placement: .primaryAction) {
                     Button("Revert") { withAnimation(.snappy) { store.revert() } }
                         .accessibilityIdentifier("revert")
-                    Button("Apply") { store.apply() }
-                        .buttonStyle(.glassProminent)
-                        .accessibilityIdentifier("apply")
+                    // The orange dot says edits are waiting, as the dot on each edited folder does.
+                    Button { store.apply() } label: {
+                        HStack(spacing: 6) {
+                            Circle().fill(Color.pending).frame(width: 7, height: 7)
+                            Text("Apply")
+                        }
+                    }
+                    .buttonStyle(.glassProminent)
+                    .help("Update your Dock with your changes")
+                    .accessibilityLabel("Apply")
+                    .accessibilityIdentifier("apply")
                 }
             }
         }
@@ -117,11 +132,7 @@ struct Welcome: View {
     var body: some View {
         let suggestions = store.suggestions
         VStack(spacing: 20) {
-            Buddy(size: 140, gaze: gaze.direction)
-                .onGeometryChange(for: CGPoint.self) { proxy in
-                    let frame = proxy.frame(in: .named("welcome"))
-                    return CGPoint(x: frame.midX, y: frame.midY)
-                } action: { gaze.center = $0 }
+            WatchingBuddy(gaze: gaze, space: "welcome", size: 140)
             VStack(spacing: 6) {
                 Text("No Folders Yet")
                     .font(.title2.weight(.semibold))
@@ -152,10 +163,7 @@ struct Welcome: View {
         .padding(32)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .contentShape(Rectangle())
-        .coordinateSpace(.named("welcome"))
-        .onContinuousHover(coordinateSpace: .named("welcome")) { phase in
-            if case .active(let point) = phase { gaze.pointer = point } else { gaze.pointer = nil }
-        }
+        .tracksPointer(gaze, in: "welcome")   // only Buddy redraws as the pointer moves, not the suggestions
     }
 }
 
@@ -183,7 +191,7 @@ struct SuggestionCard: View {
             .padding(.vertical, 8)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain) // design-lint: ignore plain-button - a folder you can click, like the Dock's; it grows on hover
+        .buttonStyle(.press)   // a folder you can click, like the Dock's: grows on hover, sinks while pressed
         .onHover { over in withAnimation(.snappy(duration: 0.15)) { hovering = over } }
         .help(suggestion.action)
         .contextMenu { SuggestionMenu(suggestion: suggestion) }
@@ -516,7 +524,7 @@ struct LookTile: View {
                 .scaleEffect(hovering ? 1.04 : 1)
                 .rotationEffect(.degrees(hovering ? -2 : 0))
         }
-        .buttonStyle(.plain) // design-lint: ignore plain-button - the folder icon itself; it tilts and shows a palette on hover
+        .buttonStyle(.press)   // the folder icon itself: tilts and shows a palette on hover, sinks while pressed
         .onHover { over in withAnimation(.snappy(duration: 0.2)) { hovering = over } }
         .disabled(folder.asStack)
         .help("Change Look")
@@ -547,7 +555,7 @@ struct AppCell: View {
                                 .symbolRenderingMode(.palette)
                                 .foregroundStyle(.white, .gray)
                         }
-                        .buttonStyle(.plain) // design-lint: ignore plain-button - an iOS-style delete badge; it appears on hover
+                        .buttonStyle(.press)   // an iOS-style delete badge; it appears on hover
                         .accessibilityLabel("Remove \(app.label)")
                         .transition(.scale.combined(with: .opacity))
                     }
@@ -615,6 +623,6 @@ struct AddCell: View {
             .padding(.vertical, 4)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain) // design-lint: ignore plain-button - a grid cell shaped like the app icons beside it
+        .buttonStyle(.press)   // a grid cell shaped like the app icons beside it
     }
 }

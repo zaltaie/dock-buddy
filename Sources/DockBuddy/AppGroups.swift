@@ -45,8 +45,13 @@ enum AppGroup: String, CaseIterable, Sendable {
     /// Whether a folder with this name is a folder of this kind.
     func matches(folderName: String) -> Bool {
         let name = Self.fold(folderName)
-        return !name.isEmpty && ([rawValue] + aliases).contains { Self.fold($0) == name }
+        return !name.isEmpty && Self.names[self, default: []].contains(name)
     }
+
+    /// Each kind's name and aliases, folded once rather than on every suggestion.
+    private static let names = Dictionary(uniqueKeysWithValues: allCases.map { group in
+        (group, Set(([group.rawValue] + group.aliases).map(fold)))
+    })
 
     static func fold(_ s: String) -> String {
         s.lowercased().unicodeScalars.filter(CharacterSet.alphanumerics.contains).map(String.init).joined()
@@ -60,7 +65,7 @@ enum AppGroups {
     private static let lock = NSLock()   // the catalog classifies off the main thread
 
     static func group(of url: URL) -> AppGroup? {
-        let path = url.resolvingSymlinksInPath().path
+        let path = url.path   // as given: asking again doesn't touch the disk
         if let known = lock.withLock({ cache[path] }) { return known }
         let info = Bundle(url: url)?.infoDictionary ?? [:]
         let group = classify(bundleID: info["CFBundleIdentifier"] as? String,

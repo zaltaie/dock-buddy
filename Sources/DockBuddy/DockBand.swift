@@ -1,8 +1,9 @@
 import AppKit
 import SwiftUI
 
-/// Your Dock at the bottom of the window, on a plain light or dark surface (`DockBackground`).
-/// It shows every change as you make it: the folder you're editing wears the Dock's dot and
+/// Your Dock at the bottom of the window, on a plain light or dark surface (`DockBackground`),
+/// as large as the window allows: the Dock is the focus, with no label over it. It shows
+/// every change as you make it: the folder you're editing wears the Dock's dot and
 /// bounces when it changes. It's also a drop target: drop an app on an app to make a folder,
 /// on a folder to add it, or anywhere else to take it out of its folder.
 struct DockBand: View {
@@ -19,7 +20,7 @@ struct DockBand: View {
                 if store.reachesDock { live } else { DockSetup() }
             }
             .padding(.horizontal, 20)
-            .padding(.vertical, 12)
+            .padding(.vertical, 16)
             .frame(maxWidth: .infinity)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
             .background {
@@ -38,44 +39,42 @@ struct DockBand: View {
     @ViewBuilder private var live: some View {
         let preview = store.preview
         let count = CGFloat(preview.apps.count + preview.others.count + 2)   // + Finder and Trash
+        // The background button keeps the trailing edge (not during the welcome), so the Dock
+        // leaves room for it on both sides and stays in the middle.
+        let reserve: CGFloat = store.onboarding ? 0 : 96
         // As big as the window allows, as the real Dock does: each icon plus a tenth for its gap,
         // after the margins, the Dock's own padding and the divider.
-        let size = min(72, max(20, (width - 40 - 24 - 14) / (count * 1.1))).rounded(.down)
+        let size = min(80, max(20, (width - 40 - reserve - 24 - 14) / (count * 1.1))).rounded(.down)
         let ids = preview.apps.map(\.id) + preview.others.map(\.id)
 
         GlassEffectContainer(spacing: 8) {
-            VStack(spacing: 8) {
-                // Spans the Dock below it: the state at its leading edge, the background at its trailing edge.
-                HStack {
-                    DockStatus()
-                    Spacer(minLength: 8)
-                    DockBackgroundMenu()
-                }
-                HStack(alignment: .bottom, spacing: (size * 0.1).rounded()) {
-                    DockIcon(url: IconCache.finder, label: "Finder", size: size)
-                        .dockHover("Finder", size: size)
-                    ForEach(preview.apps) { DockItem(tile: $0, size: size) }
-                    Rectangle()
-                        .fill(.separator)
-                        .frame(width: 1, height: size * 0.8)
-                        .padding(.horizontal, 6)
-                        .frame(maxHeight: size, alignment: .center)
-                    ForEach(preview.others) { DockItem(tile: $0, size: size) }
-                    DockIcon(image: IconCache.shared.trash, label: "Trash", size: size)
-                        .dockHover("Trash", size: size)
-                }
-                .padding(.horizontal, 12)
-                .padding(.top, 8)
-                .padding(.bottom, 12)   // room for the dot under the folder you're editing
-                .glassEffect(.regular, in: .rect(cornerRadius: size * 0.42 + 10))
-                .animation(.snappy(duration: 0.25), value: ids)
-                // An app dragged out of a folder onto the Dock (not onto an app or a folder,
-                // which take it themselves) leaves the folder and comes back to the Dock.
-                .dropDestination(for: URL.self) { urls, _ in
-                    withAnimation(.snappy) { _ = store.takeOut(urls) }
-                }
+            HStack(alignment: .bottom, spacing: (size * 0.1).rounded()) {
+                DockIcon(url: IconCache.finder, label: "Finder", size: size)
+                    .dockHover("Finder", size: size)
+                ForEach(preview.apps) { DockItem(tile: $0, size: size) }
+                Rectangle()
+                    .fill(.separator)
+                    .frame(width: 1, height: size * 0.8)
+                    .padding(.horizontal, 6)
+                    .frame(maxHeight: size, alignment: .center)
+                ForEach(preview.others) { DockItem(tile: $0, size: size) }
+                DockIcon(image: IconCache.shared.trash, label: "Trash", size: size)
+                    .dockHover("Trash", size: size)
             }
-            .fixedSize(horizontal: true, vertical: false)   // as wide as the Dock, so the row above lines up with it
+            .padding(.horizontal, 12)
+            .padding(.top, 8)
+            .padding(.bottom, 16)   // room for the dot under the folder you're editing
+            .glassEffect(.regular, in: .rect(cornerRadius: size * 0.42 + 10))
+            .animation(.snappy(duration: 0.25), value: ids)
+            // An app dragged out of a folder onto the Dock (not onto an app or a folder,
+            // which take it themselves) leaves the folder and comes back to the Dock.
+            .dropDestination(for: URL.self) { urls, _ in
+                withAnimation(.snappy) { _ = store.takeOut(urls) }
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .overlay(alignment: .trailing) {
+            if !store.onboarding { DockBackgroundMenu() }
         }
     }
 }
@@ -132,45 +131,6 @@ struct DockBackgroundMenu: View {
         .help("Background")
         .accessibilityLabel("Dock Preview Background")
         .accessibilityIdentifier("dock-background")
-    }
-}
-
-/// One word for the preview's state. The sentence behind it is in the tooltip and VoiceOver.
-struct DockStatus: View {
-    @Environment(Store.self) private var store
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var dim = false
-
-    var body: some View {
-        HStack(spacing: 6) {
-            Circle()
-                .fill(store.hasChanges ? Color.pending : Color.live)
-                .frame(width: 7, height: 7)
-                .opacity(dim ? 0.3 : 1)
-            Text(store.hasChanges ? "Preview" : "Live")
-        }
-        .font(.subheadline.weight(.semibold))
-        .padding(.horizontal, 12)
-        .padding(.vertical, 4)
-        .glassEffect(.regular, in: .capsule)
-        .help(detail)
-        .accessibilityElement(children: .combine)
-        .accessibilityHint(detail)
-        .accessibilityIdentifier("dock-status")
-        // The dot breathes while an update is on its way.
-        .task(id: store.applySoon) {
-            dim = false
-            guard store.applySoon, !reduceMotion else { return }
-            while !Task.isCancelled {
-                withAnimation(.easeInOut(duration: 0.5)) { dim.toggle() }
-                try? await Task.sleep(for: .milliseconds(500))
-            }
-        }
-    }
-
-    private var detail: String {
-        store.applySoon ? "Your Dock updates in a moment."
-            : store.hasChanges ? "Click Apply to update your Dock." : "This is your Dock right now."
     }
 }
 
@@ -272,14 +232,14 @@ struct DockItem: View {
                 FolderFace(folder: folder, size: size)
             }
             .scaleEffect(targeted ? 1.18 : 1)
-            .buttonStyle(.plain) // design-lint: ignore plain-button - a Dock icon; it rises on hover and grows as a drop target
+            .buttonStyle(.press)   // a Dock icon: rises on hover, darkens while pressed, grows as a drop target
             // It hops when you change it, so you see where your change landed.
             .phaseAnimator([0.0, -1.0, 0.0], trigger: reduceMotion ? nil : Landing(folder)) { content, lift in
                 content.offset(y: lift * size * 0.25)
             } animation: { _ in .snappy(duration: 0.16) }
             .overlay(alignment: .bottom) {
-                // The Dock's own dot, under the folder you're editing.
-                if store.selection == folder.id {
+                // The Dock's own dot, under the folder you're editing. The welcome edits none.
+                if store.selection == folder.id && !store.onboarding {
                     Circle().fill(.primary).frame(width: 4, height: 4).offset(y: 7)
                         .transition(.opacity)
                 }

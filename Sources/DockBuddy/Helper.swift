@@ -186,7 +186,7 @@ struct DockSetup: View {
     }
 }
 
-/// Settings > Dock, in the Mac App Store edition only: whether the helper is installed, and
+/// Settings > General > Dock, in the Mac App Store edition only: whether the helper is installed, and
 /// the way to it, so it's as easy to remove as it was to install.
 struct HelperSettings: View {
     @Environment(Store.self) private var store

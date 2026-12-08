@@ -13,10 +13,11 @@ enum AppKey {
     private static var cache: [String: String] = [:]
     private static let lock = NSLock()   // the app picker reads apps off the main thread
 
+    /// Kept by the path as given, so asking again is a lookup, not a trip to the disk.
     static func of(_ url: URL) -> String {
-        let path = url.resolvingSymlinksInPath().path
+        let path = url.path
         if let key = lock.withLock({ cache[path] }) { return key }
-        let key = Bundle(url: url)?.bundleIdentifier?.lowercased() ?? path
+        let key = Bundle(url: url)?.bundleIdentifier?.lowercased() ?? url.resolvingSymlinksInPath().path
         lock.withLock { cache[path] = key }
         return key
     }
@@ -209,6 +210,48 @@ struct FolderMeta: Codable {
         try c.encode(hideApps, forKey: .hideApps)
         try c.encode(removed, forKey: .removed)
         try c.encodeIfPresent(inMenuBar, forKey: .inMenuBar)
+    }
+}
+
+/// The three ways the welcome offers to tidy your Dock, each made only from apps in it.
+enum Tidy: String, CaseIterable, Identifiable, Sendable {
+    case byKind, fewer, favorites
+    var id: String { rawValue }
+
+    /// How many of your most-used apps Keep Favorites leaves in the Dock.
+    static let favoriteCount = 6
+
+    /// Fewer Folders: three broad folders. Each name is one a folder of its kind already
+    /// answers to (`AppGroup.aliases`), so later suggestions still find it. Browsers stay out.
+    static let families: [(name: String, groups: Set<AppGroup>)] = [
+        ("Work", [.productivity, .social, .developer, .finance, .education]),
+        ("Media", [.entertainment, .creativity, .reading, .games, .lifestyle, .health, .travel]),
+        ("Utilities", [.utilities]),
+    ]
+
+    var title: String {
+        switch self {
+        case .byKind: "By Kind"
+        case .fewer: "Fewer Folders"
+        case .favorites: "Keep Favorites"
+        }
+    }
+
+    var detail: String {
+        switch self {
+        case .byKind: "A folder for each kind of app."
+        case .fewer: "Three big folders: Work, Media and Utilities."
+        case .favorites: "Your \(Self.favoriteCount) most-used apps stay out. The rest go into folders."
+        }
+    }
+
+    /// Buddy's line once you've picked it.
+    var bubble: String {
+        switch self {
+        case .byKind: "I sorted your apps by kind."
+        case .fewer: "Three big folders, coming up."
+        case .favorites: "Your favorites stay out."
+        }
     }
 }
 
