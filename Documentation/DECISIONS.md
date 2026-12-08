@@ -14,6 +14,18 @@ The small curved arrow was macOS's link badge: each folder held symlinks to its 
 - **Costs, accepted:** folders stop opening apps if Dock Buddy is deleted (the uninstall steps delete the folders first); dragging an app out of a Dock folder gives you the opener, not the app.
 - Tests: `openersStandForTheirApps`, `syncSwapsLinksForOpeners`, `syncAddsRenamesAndRemovesOpeners`.
 
+## 2026-12-07: The website moves to Cloudflare Pages
+
+The owner: "create a Cloudflare-hosted website that uses my GitHub for source and deployment … a dock that starts messy and full, then gets organized as the user scrolls … use real mac icons from my computer … make it better and simpler, focus on making it as simple to understand". Asked which site is the official one, the owner chose Cloudflare.
+
+- **https://dock-buddy.pages.dev**, source in `website/public`, published by GitHub Actions (`.github/workflows/website.yml`) on every push to `main` that touches `website/`; pull requests get a preview address. No build step: plain HTML, CSS and one script. How to change it: `website/README.md`.
+- **One page, five parts:** a scroll story (a full Dock of 24 apps sorts itself into Social, Productivity, Entertainment and Utilities while a big counter falls from 24 to 7, then Productivity opens), How it works in three steps with the real window, Safe to try (undo, apps stay put, no data), eight questions, and one orange Download band. Privacy and Support are their own pages because App Store Connect needs their addresses.
+- **Real icons, Apple's apps only**, rendered from macOS 26 in light and dark (`website/tools/icons.sh`), so the page matches the viewer's mode and no other company's logo is published. Books and Phone are left out: their icon files draw badly in light mode.
+- **Short links in `_redirects`**: `/download` (the DMG on the latest GitHub release, the same URL the README uses), `/issues`, `/github`, and `/app-store` ready to switch on. Change a target there and every button follows.
+- **The GitHub Pages addresses forward** (`docs/` holds three forwarding pages and `og.png`), so old links, the earlier App Store Connect URLs and link previews keep working. App Store Connect's Support and Privacy Policy URLs now point at the new site; the Marketing URL stays empty, as decided with the store listing.
+- **Keeps the privacy promise:** no cookies, analytics or trackers, nothing loaded from other hosts (the Archivo font is self-hosted), a strict Content Security Policy in `_headers`. The privacy policy says the site is hosted by Cloudflare.
+- **A classic Pages project**, created with `wrangler pages project create --force`, so it keeps the `pages.dev` address; current Wrangler would otherwise make a Worker.
+
 ## 2026-12-07: The downloaded edition updates itself
 
 The owner: "implement and set it up, so its easy to set up, create all steps, what else have i missed for a public launch".

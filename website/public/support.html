@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <title>Support · Dock Buddy</title>
+  <meta name="description" content="Get help with Dock Buddy: report a problem, ask a question or suggest an idea, and answers to common questions.">
+  <link rel="canonical" href="https://dock-buddy.pages.dev/support">
+  <link rel="icon" type="image/png" sizes="64x64" href="/assets/icon-64.png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0b0b0c">
+  <link rel="preload" href="/assets/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/assets/site.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="nav is-scrolled">
+    <div class="wrap">
+      <a class="brand" href="/" aria-label="Dock Buddy, home">
+        <img src="/assets/icon-64.png" width="30" height="30" alt="">
+        Dock Buddy
+      </a>
+      <nav class="nav-links" aria-label="Main">
+        <a class="wide" href="/#how">How it works</a>
+        <a href="/#faq">FAQ</a>
+        <a class="wide" href="/support" aria-current="page">Support</a>
+      </nav>
+      <a class="button button--small" href="/download">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="m7 10.5 5 5 5-5"/><path d="M5 20h14"/></svg>
+        Download
+      </a>
+    </div>
+  </header>
+
+  <main id="main" class="doc">
+    <h1 class="display">Support</h1>
+    <p class="big">Report a problem, ask a question or suggest an idea on GitHub.</p>
+    <a class="button" href="/issues">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 11.5a8.5 8 0 0 1-12.4 7.1L3.5 20l1.4-4.1a8.5 8 0 1 1 15.6-4.4z"/></svg>
+      Open an Issue
+    </a>
+    <p class="note">You need a free GitHub account. Issues are public, so leave out anything private. Tell us your macOS version, your Dock Buddy version (Dock Buddy → About Dock Buddy) and what you expected to happen.</p>
+
+    <h2>Common questions</h2>
+    <div class="faq">
+      <details>
+        <summary>How do I undo a change?</summary>
+        <div class="answer">
+          <p>Choose <strong>Edit → Undo</strong>. It takes back any change, even after your Dock has updated.</p>
+          <p>To put your whole Dock back as it was before its last update, choose <strong>File → Restore Previous Dock</strong>. Choose it again to step further back.</p>
+        </div>
+      </details>
+      <details>
+        <summary>Why does my Dock flash?</summary>
+        <div class="answer">
+          <p>To show a change, Dock Buddy restarts the Dock, as macOS needs. A change that only touches the menu bar leaves your Dock alone.</p>
+          <p>To apply several changes together, turn off Apply changes automatically in Settings → General, then click Apply when you’re ready.</p>
+        </div>
+      </details>
+      <details>
+        <summary>How do I get updates?</summary>
+        <div class="answer"><p>Dock Buddy checks for a new version once a day. To check now, choose <strong>Dock Buddy → Check for Updates</strong>. Turn off the daily check in Settings → General → Updates. The Mac App Store edition gets its updates from the App Store.</p></div>
+      </details>
+      <details>
+        <summary>How do I uninstall Dock Buddy?</summary>
+        <div class="answer">
+          <ol>
+            <li>In Dock Buddy, delete each folder: right-click it and choose Delete Folder. Its apps go back to your Dock.</li>
+            <li>Quit Dock Buddy.</li>
+            <li>Move Dock Buddy from Applications to the Trash.</li>
+          </ol>
+        </div>
+      </details>
+      <details>
+        <summary>Why does the Mac App Store edition ask for a helper?</summary>
+        <div class="answer"><p>Apps from the Mac App Store run in a sandbox that can’t change the Dock. The helper is a short script you save once, in a standard save panel, that lets Dock Buddy read and update your Dock. Without it, Dock Buddy still makes folders and opens them from the menu bar. Settings → Dock → Show in Finder shows where it is; move it to the Trash to turn it off.</p></div>
+      </details>
+    </div>
+    <p><a class="textlink" href="/#faq">All questions <span aria-hidden="true">→</span></a></p>
+
+    <hr>
+    <h2>Get Dock Buddy</h2>
+    <p>Free for Mac with macOS 26 or later, Apple silicon and Intel. <a href="/download">Download the latest version</a>, or read the <a href="/privacy">privacy policy</a>.</p>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap">
+      <a class="brand" href="/">
+        <img src="/assets/icon-64.png" width="24" height="24" alt="">
+        Dock Buddy
+      </a>
+      <nav aria-label="Footer">
+        <ul role="list">
+          <li><a href="/download">Download</a></li>
+          <li><a href="/#faq">FAQ</a></li>
+          <li><a href="/support" aria-current="page">Support</a></li>
+          <li><a href="/privacy">Privacy</a></li>
+          <li><a href="https://github.com/zaltaie/dock-buddy">GitHub</a></li>
+        </ul>
+      </nav>
+      <p>© 2026 Zaid Al-Taie</p>
+    </div>
+  </footer>
+</body>
+</html>

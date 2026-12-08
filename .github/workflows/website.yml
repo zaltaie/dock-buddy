@@ -1,0 +1,68 @@
+# Publishes website/public to Cloudflare Pages (project "dock-buddy", https://dock-buddy.pages.dev).
+#  - A push to main that touches website/ goes live.
+#  - A pull request gets its own preview address, posted on the run's summary.
+# Needs two repository secrets: CLOUDFLARE_API_TOKEN (Account → Cloudflare Pages → Edit) and
+# CLOUDFLARE_ACCOUNT_ID. How to change the site: website/README.md.
+name: Website
+
+on:
+  push:
+    branches: [main]
+    paths: ["website/**", ".github/workflows/website.yml"]
+  pull_request:
+    paths: ["website/**", ".github/workflows/website.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  deployments: write
+
+concurrency:
+  group: website-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    # Pull requests from forks don't get the secrets, so they don't deploy
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    env:
+      # Secrets can't be read in a step's `if`, so note here whether the token is set
+      HAS_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check the pages link to files that exist
+        run: |
+          cd website/public
+          missing=0
+          for f in *.html; do
+            for ref in $(grep -oE '(src|href|srcset)="/[^"#?]*"' "$f" | sed -E 's/^[a-z]+="//; s/"$//'); do
+              case "$ref" in /download|/issues|/github|/app-store|/support|/privacy|/) continue ;; esac
+              [ -e ".${ref}" ] || { echo "::error file=website/public/$f::$ref is missing"; missing=1; }
+            done
+          done
+          exit $missing
+
+      - name: Explain a skipped deploy
+        if: env.HAS_TOKEN != 'true'
+        run: |
+          echo "::warning::Not deployed: add the CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID repository secrets (website/README.md → Setup)."
+          echo "### Not deployed: the Cloudflare secrets aren't set yet (website/README.md → Setup)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Deploy to Cloudflare Pages
+        id: deploy
+        if: env.HAS_TOKEN == 'true'
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          gitHubToken: ${{ secrets.GITHUB_TOKEN }}
+          wranglerVersion: "4.171.1"
+          command: pages deploy website/public --project-name=dock-buddy --branch=${{ github.head_ref || github.ref_name }} --commit-hash=${{ github.sha }}
+
+      - name: Summary
+        if: env.HAS_TOKEN == 'true'
+        run: |
+          echo "### Website deployed" >> "$GITHUB_STEP_SUMMARY"
+          echo "${{ steps.deploy.outputs.deployment-url }}" >> "$GITHUB_STEP_SUMMARY"

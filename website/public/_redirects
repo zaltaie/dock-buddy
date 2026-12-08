@@ -1,0 +1,12 @@
+# Short links. Change a target here and push; every button on the site follows.
+# Format: <path> <target> <status>
+
+# The Download buttons: the notarized DMG on the latest GitHub release
+/download   https://github.com/zaltaie/dock-buddy/releases/latest/download/Dock-Buddy.dmg   302
+
+# Support: GitHub's "new issue" page with the bug, idea and question forms
+/issues     https://github.com/zaltaie/dock-buddy/issues/new/choose   302
+/github     https://github.com/zaltaie/dock-buddy   302
+
+# Mac App Store: turn this on (remove the #) once Dock Buddy is live there
+# /app-store  https://apps.apple.com/app/id6844244443   302

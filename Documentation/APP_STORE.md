@@ -14,7 +14,7 @@ That generates `DockBuddy.xcodeproj` from `project.yml` (XcodeGen), archives the
 
 After processing (about 10 minutes) the build appears in App Store Connect → TestFlight. Internal testers install it with the TestFlight app on their Mac.
 
-`ITSAppUsesNonExemptEncryption` is NO and `NSHumanReadableCopyright` is set in `Resources/Info.plist`. Before submitting for review, put `Documentation/PRIVACY.md` on a web page: App Store Connect needs its address (5.1.1(i)). The same policy is in the app, under Help → Privacy Policy.
+`ITSAppUsesNonExemptEncryption` is NO and `NSHumanReadableCopyright` is set in `Resources/Info.plist`. The privacy policy is online at https://dock-buddy.pages.dev/privacy (App Store Connect needs its address, 5.1.1(i)); keep it in step with `Documentation/PRIVACY.md`. The same policy is in the app, under Help → Privacy Policy.
 
 App Privacy in App Store Connect: answer **No, we do not collect data from this app**. The bundle carries a privacy manifest (`Resources/PrivacyInfo.xcprivacy`) that says the same.
 
@@ -37,7 +37,7 @@ Set in App Store Connect; this is the copy to edit from. Limits: name and subtit
 - **Keywords:** organize,tidy,organizer,launcher,menu bar,group,declutter,clean,icons,stacks,minimal,manager,space (words already in the name and subtitle are left out: Apple indexes them together)
 - **Promotional text** (changes without review): Tuck your apps into folders, right in your Dock or the menu bar. Drop one app on another to start a folder, and undo anything, even after your Dock updates.
 - **Categories:** Utilities, then Productivity. **Age rating:** 4+ (every answer None). **Content rights:** no third-party content. **App Privacy:** Data Not Collected (published).
-- **Support URL:** https://zaltaie.github.io/dock-buddy/support.html. **Privacy Policy URL:** https://zaltaie.github.io/dock-buddy/privacy.html. No marketing URL: the website offers the free download.
+- **Support URL:** https://dock-buddy.pages.dev/support. **Privacy Policy URL:** https://dock-buddy.pages.dev/privacy. No marketing URL: the website offers the free download. (The site is `website/`; see `website/README.md`.)
 - **Price (set):** free until February 7, 2027, then $4.99 (US base; Apple sets the rest, e.g. CA$6.99, £4.99, €5.99, ¥800). Available in 174 countries and any new ones; not China mainland, which needs an ICP filing number.
 
 The description, in full:

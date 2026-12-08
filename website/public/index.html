@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <title>Dock Buddy: folders for your Mac’s Dock</title>
+  <meta name="description" content="Dock Buddy puts your Mac’s apps into folders, like on iPhone, and sorts them for you. Free for macOS 26 or later. Collects no data.">
+  <link rel="canonical" href="https://dock-buddy.pages.dev/">
+
+  <link rel="icon" type="image/png" sizes="64x64" href="/assets/icon-64.png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0b0b0c">
+
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Dock Buddy">
+  <meta property="og:title" content="Dock Buddy: folders for your Mac’s Dock">
+  <meta property="og:description" content="Tuck your apps into folders and give your Dock room to breathe. Free for Mac.">
+  <meta property="og:url" content="https://dock-buddy.pages.dev/">
+  <meta property="og:image" content="https://dock-buddy.pages.dev/assets/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Dock Buddy’s icon and name beside its window, with folders in the Dock">
+  <meta name="twitter:card" content="summary_large_image">
+
+  <link rel="preload" href="/assets/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/assets/site.css">
+  <noscript><link rel="stylesheet" href="/assets/noscript.css"></noscript>
+  <script src="/assets/dock.js" defer></script>
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "Dock Buddy",
+    "description": "Dock Buddy puts your Mac’s apps into folders, like on iPhone, and sorts them for you.",
+    "applicationCategory": "UtilitiesApplication",
+    "operatingSystem": "macOS 26 or later",
+    "url": "https://dock-buddy.pages.dev/",
+    "downloadUrl": "https://dock-buddy.pages.dev/download",
+    "image": "https://dock-buddy.pages.dev/assets/icon.png",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+  }
+  </script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="nav" data-nav>
+    <div class="wrap">
+      <a class="brand" href="/" aria-label="Dock Buddy, home">
+        <img src="/assets/icon-64.png" width="30" height="30" alt="">
+        Dock Buddy
+      </a>
+      <nav class="nav-links" aria-label="Main">
+        <a class="wide" href="#how">How it works</a>
+        <a href="#faq">FAQ</a>
+        <a class="wide" href="/support">Support</a>
+      </nav>
+      <a class="button button--small" href="/download">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="m7 10.5 5 5 5-5"/><path d="M5 20h14"/></svg>
+        Download
+      </a>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- 1. The story: a full Dock sorts itself into folders as you scroll (assets/dock.js) -->
+    <section class="story" data-story aria-labelledby="title">
+      <div class="story-pin" data-pin>
+        <div class="wrap hero">
+          <div>
+            <h1 id="title" class="display">Give your Dock room to breathe.</h1>
+            <p class="lede">Dock Buddy puts your apps into folders, like on iPhone.</p>
+            <div class="actions">
+              <a class="button" href="/download">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="m7 10.5 5 5 5-5"/><path d="M5 20h14"/></svg>
+                Download for Mac
+              </a>
+            </div>
+            <p class="facts label">Free · macOS 26 or later</p>
+          </div>
+          <div class="count" data-count-box aria-hidden="true">
+            <span class="count-number" data-count>24</span>
+            <span class="label">icons in your Dock</span>
+          </div>
+        </div>
+
+        <p class="visually-hidden">Animation: a Dock crowded with 24 apps sorts itself as you scroll. The apps jump into four folders, Social, Productivity, Entertainment and Utilities, until the Dock holds 7 icons. Then the Productivity folder opens above the Dock.</p>
+        <div class="stage" data-stage aria-hidden="true"></div>
+        <p class="captions" data-captions aria-hidden="true">
+          <span class="hint" data-caption="hint">Scroll to tidy up</span>
+          <span data-caption="sort">Dock Buddy sorts your apps into folders</span>
+          <span data-caption="open">Click a folder to open it</span>
+          <span data-caption="still">24 apps, sorted into 4 folders</span>
+        </p>
+      </div>
+    </section>
+
+    <!-- 2. How it works -->
+    <section class="section wrap" id="how" aria-labelledby="how-title">
+      <h2 id="how-title" class="display section-title">How it works.</h2>
+      <ol class="steps" role="list">
+        <li>
+          <span class="step-number">1</span>
+          <h3>Download</h3>
+          <p>Drag Dock Buddy to Applications, then open it.</p>
+        </li>
+        <li>
+          <span class="step-number">2</span>
+          <h3>See your folders</h3>
+          <p>Dock Buddy sorts your Dock into folders. Nothing changes yet.</p>
+        </li>
+        <li>
+          <span class="step-number">3</span>
+          <h3>Click Apply</h3>
+          <p>Your Dock is tidy. Click a folder to open it.</p>
+        </li>
+      </ol>
+      <figure class="shot">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="/assets/screenshot-dark.png" width="1146" height="786">
+          <img src="/assets/screenshot-light.png" width="1146" height="786" loading="lazy" decoding="async" alt="The Dock Buddy window: a Work folder with Calendar, Freeform, Journal, Notes and Reminders, and a big preview of the Dock with seven folders at the bottom">
+        </picture>
+        <figcaption>The Dock along the bottom of the window shows every change first.</figcaption>
+      </figure>
+    </section>
+
+    <!-- 3. Safe to try -->
+    <section class="section wrap" id="safe" aria-labelledby="safe-title">
+      <h2 id="safe-title" class="display section-title">Safe to try.</h2>
+      <ul class="points" role="list">
+        <li>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>
+          <h3>Undo anything</h3>
+          <p>Edit → Undo takes back any change, even after your Dock updates.</p>
+        </li>
+        <li>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+          <h3>Your apps stay put</h3>
+          <p>Folders hold links to your apps, so nothing moves.</p>
+        </li>
+        <li>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v5.5c0 4.2 2.9 7.9 7 9.5 4.1-1.6 7-5.3 7-9.5V6z"/><path d="m9 12 2.2 2.2L15.5 10"/></svg>
+          <h3>No data collected</h3>
+          <p>No account, no analytics, no tracking.</p>
+        </li>
+      </ul>
+    </section>
+
+    <!-- 4. Questions: copy a <details> block to add one -->
+    <section class="section wrap" id="faq" aria-labelledby="faq-title">
+      <div class="faq-layout">
+        <div class="section-head">
+          <h2 id="faq-title" class="display">Questions.</h2>
+          <a class="textlink" href="/support">More help <span aria-hidden="true">→</span></a>
+        </div>
+        <div class="faq">
+          <details>
+            <summary>Is it free?</summary>
+            <div class="answer"><p>Yes. The download on this page is free, with no ads and no account.</p></div>
+          </details>
+          <details>
+            <summary>Which Macs does it work on?</summary>
+            <div class="answer"><p>Any Mac with macOS 26 or later, Apple silicon or Intel.</p></div>
+          </details>
+          <details>
+            <summary>How does it pick the folders?</summary>
+            <div class="answer">
+              <p>By kind, like the App Library on iPhone: Social, Productivity, Entertainment, Utilities and more. You can leave any folder out before you click Apply, rename it, or make your own by dropping one app on another.</p>
+            </div>
+          </details>
+          <details>
+            <summary>Does it move my apps?</summary>
+            <div class="answer"><p>No. A folder holds links to your apps, so your apps stay where they are and keep updating.</p></div>
+          </details>
+          <details>
+            <summary>Can I undo it?</summary>
+            <div class="answer">
+              <p><strong>Edit → Undo</strong> takes back any change. <strong>File → Restore Previous Dock</strong> puts your whole Dock back as it was.</p>
+            </div>
+          </details>
+          <details>
+            <summary>Does it collect any data?</summary>
+            <div class="answer"><p>No. It only checks for a new version once a day, which you can turn off in Settings → General → Updates. Read the <a href="/privacy">privacy policy</a>.</p></div>
+          </details>
+          <details>
+            <summary>How do I uninstall it?</summary>
+            <div class="answer">
+              <ol>
+                <li>Delete each folder in Dock Buddy (right-click → Delete Folder). Its apps go back to your Dock.</li>
+                <li>Quit Dock Buddy and move it to the Trash.</li>
+              </ol>
+            </div>
+          </details>
+          <details>
+            <summary>Is it on the Mac App Store?</summary>
+            <div class="answer"><p>It’s coming soon.</p></div>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. Download -->
+    <section class="cta" aria-labelledby="cta-title">
+      <div class="wrap">
+        <h2 id="cta-title" class="display">Tidy up your Dock.</h2>
+        <div class="cta-side">
+          <a class="button button--ink" href="/download">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="m7 10.5 5 5 5-5"/><path d="M5 20h14"/></svg>
+            Download for Mac
+          </a>
+          <p class="label">Free · macOS 26 or later</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap">
+      <a class="brand" href="/">
+        <img src="/assets/icon-64.png" width="24" height="24" alt="">
+        Dock Buddy
+      </a>
+      <nav aria-label="Footer">
+        <ul role="list">
+          <li><a href="/download">Download</a></li>
+          <li><a href="#faq">FAQ</a></li>
+          <li><a href="/support">Support</a></li>
+          <li><a href="/privacy">Privacy</a></li>
+          <li><a href="https://github.com/zaltaie/dock-buddy">GitHub</a></li>
+        </ul>
+      </nav>
+      <p>© 2026 Zaid Al-Taie</p>
+    </div>
+  </footer>
+</body>
+</html>
