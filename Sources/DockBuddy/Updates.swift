@@ -13,11 +13,18 @@ import SwiftUI
 @MainActor
 enum Updates {
     static let controller = SPUStandardUpdaterController(
-        startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
+        startingUpdater: false, updaterDelegate: nil, userDriverDelegate: nil)
     static var updater: SPUUpdater { controller.updater }
+    private static var started = false
 
-    /// Starts the updater, so the daily check runs even if no one opens the menu.
-    static func start() { _ = controller }
+    /// Starts the updater, so the daily check runs even if no one opens the menu. `AppDelegate`
+    /// leaves it out of a launch that only opens an app from a Dock folder and quits: a check
+    /// cut short there would still count as that day's, and a newer version would never be offered.
+    static func start() {
+        guard !started else { return }
+        started = true
+        controller.startUpdater()
+    }
 }
 
 /// Dock Buddy → Check for Updates…, off while a check is already running.
@@ -50,6 +57,7 @@ struct UpdateSettings: View {
                 .onChange(of: automatic) { Updates.updater.automaticallyChecksForUpdates = automatic }
             Button("Check Now") { Updates.controller.checkForUpdates(nil) }
                 .accessibilityIdentifier("settings-check-now")
+                .onAppear { Updates.start() }
         } header: {
             Text("Updates")
         } footer: {

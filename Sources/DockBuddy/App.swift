@@ -20,8 +20,9 @@ struct DockBuddyApp: App {
             CommandGroup(after: .appInfo) { CheckForUpdatesButton() }
             #endif
             // Folder commands work on the main window: its sidebar, its Add Apps sheet and its
-            // Undo. While the welcome is up, its two buttons are the only way forward.
-            let editing = store.windowOpen && !store.onboarding
+            // Undo. While the welcome is up, its two buttons are the only way forward, and while
+            // Add Apps is open, the folder it adds to stays as it is.
+            let editing = store.windowOpen && !store.onboarding && !store.addingApps
             CommandGroup(replacing: .newItem) {
                 Button("New Folder") { withAnimation(.snappy) { _ = store.newFolder() } }
                     .keyboardShortcut("n")
@@ -46,12 +47,13 @@ struct DockBuddyApp: App {
                     .keyboardShortcut("s")
                     .disabled(store.onboarding || !store.hasChanges)
                 Button("Revert Changes") { withAnimation(.snappy) { store.revert() } }
-                    .disabled(store.onboarding || !store.hasChanges)
+                    .disabled(store.onboarding || !store.hasChanges || store.addingApps)
                 Divider()
                 Button("Restore Previous Dock") {
                     if confirmRestore(losingEdits: store.hasChanges) { store.restorePrevious() }
                 }
-                    .disabled(store.onboarding || !store.canRestore)
+                    // Without the helper the Dock can't be written, so there's nothing it could do.
+                    .disabled(store.onboarding || !store.canRestore || !store.reachesDock || store.addingApps)
             }
             CommandGroup(replacing: .help) {
                 Button("Show Welcome") { Prefs.store.set(false, forKey: Prefs.onboarded) }
@@ -315,8 +317,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         #if DIRECT
-        Updates.start()
+        // Not when Dock Buddy was only started to open an app from a Dock folder: it quits a
+        // moment later, and a check cut short would still count as today's.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
+            guard let self, !self.startedToOpenApps else { return }
+            Updates.start()
+        }
         #endif
+        store.afterLoad = { [weak self] in
+            DispatchQueue.main.async { MainActor.assumeIsolated { self?.quitIfUnreachable() } }
+        }
         #if DEBUG   // test mode can pin light or dark; not in the app you ship (2.5.19)
         if TestMode.dir != nil, let look = ProcessInfo.processInfo.environment["DOCKBUDDY_APPEARANCE"] {
             NSApp.appearance = NSAppearance(named: look == "dark" ? .darkAqua : .aqua)
@@ -391,9 +401,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func finishOpening() {
         guard launched, startedToOpenApps, opening == 0 else { return }
         startedToOpenApps = false
-        if store.menuBarFolders.isEmpty, !NSApp.windows.contains(where: { $0.isVisible && isAppWindow($0) }) {
+        if store.menuBarFolders.isEmpty, !hasAppWindow {
             NSApp.terminate(nil)
+            return
         }
+        #if DIRECT
+        Updates.start()   // staying after all, in the menu bar or with a window
+        #endif
     }
 
     /// Opening the app again while it lives in the menu bar brings its window back.
@@ -407,17 +421,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window.styleMask.contains(.titled) && !(window is NSPanel) && window.sheetParent == nil
     }
 
+    /// One of the app's own windows is open, or minimized in the Dock.
+    private var hasAppWindow: Bool {
+        NSApp.windows.contains { ($0.isVisible || $0.isMiniaturized) && isAppWindow($0) }
+    }
+
+    /// With its last folder out of the menu bar while no window is open, Dock Buddy would keep
+    /// running with no icon anywhere and no way to reach it. It quits instead, as it does when
+    /// its last window closes.
+    private func quitIfUnreachable() {
+        guard launched, NSApp.activationPolicy() == .accessory, store.menuBarFolders.isEmpty,
+              opening == 0, !startedToOpenApps, !hasAppWindow else { return }
+        NSApp.terminate(nil)
+    }
+
     /// With its menu bar icon gone and no window open, Dock Buddy would keep running with no
     /// way to reach it. Bring its window back instead.
     func showWindowIfUnreachable() {
-        guard store.menuBarFolders.isEmpty,
-              !NSApp.windows.contains(where: { $0.isVisible && isAppWindow($0) }) else { return }
+        guard store.menuBarFolders.isEmpty, !hasAppWindow else { return }
         reopenWindow()
     }
 
     private func leaveDockIfWindowless() {
-        guard !store.menuBarFolders.isEmpty, NSApp.activationPolicy() == .regular,
-              !NSApp.windows.contains(where: { $0.isVisible && isAppWindow($0) }) else { return }
+        guard !store.menuBarFolders.isEmpty, NSApp.activationPolicy() == .regular, !hasAppWindow else { return }
         NSApp.setActivationPolicy(.accessory)
     }
 
@@ -435,6 +461,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Edits you haven't applied are never dropped without asking.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        store.dropUnfilledFolders(keeping: nil)   // a new folder never filled isn't a change to apply
         guard store.hasChanges, !store.onboarding else { return .terminateNow }   // onboarding's picks aren't yours yet
         if store.autoApply {   // they were about to apply anyway
             store.apply(quietly: true)
@@ -460,6 +487,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         reopenWindow()   // the window may already be closed; bring it back
         return .terminateCancel
+    }
+
+    /// Icons for apps added a moment ago are still being drawn off the main thread. Wait for
+    /// them, or those apps would sit in their Dock folder with blank icons.
+    func applicationWillTerminate(_ notification: Notification) {
+        AppOpener.finishIcons()
     }
 
     private func reopenWindow() {

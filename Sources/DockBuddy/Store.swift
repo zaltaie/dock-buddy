@@ -54,6 +54,9 @@ final class Store {
                 keepSelection()
             }
             addingApps = false
+            // The welcome's picks were never edits of yours, so Undo has none of them to take back.
+            undoManager?.removeAllActions()
+            lastEdit = nil
         }
     }
     /// What onboarding's current picks added: a folder it made, or apps it put in one of yours.
@@ -78,7 +81,18 @@ final class Store {
     /// When the Dock and the folders last changed, as of the last read (`DockPrefs.changes`).
     @ObservationIgnored private var lastChanges: [Date]?
 
-    var hasChanges: Bool { folders != saved }
+    /// Folders deleted outside the app, in Finder, that your Dock still shows or that were hiding
+    /// apps. They wait for Apply like a folder deleted here: its tile goes, its apps come back.
+    var gone: [String] = []
+    /// Whether an app is still on this Mac: one uninstalled while a folder hid it doesn't come
+    /// back to the Dock as a question mark. The tests' made-up Docks say yes to every app.
+    @ObservationIgnored var isInstalled: (URL) -> Bool = { FileManager.default.fileExists(atPath: $0.path) }
+    /// Called after every load, so the app can tell when it has nothing left to show (`AppDelegate`).
+    @ObservationIgnored var afterLoad: (() -> Void)?
+    /// True while Apply runs: the load at its end doesn't start another.
+    @ObservationIgnored private var applying = false
+
+    var hasChanges: Bool { folders != saved || !gone.isEmpty }
     var canRestore: Bool { !DockPrefs.allBackups().isEmpty }
     func isEdited(_ folder: DockFolder) -> Bool { applied(folder.id) != folder }
 
@@ -128,6 +142,7 @@ final class Store {
     /// The tests use it, so they run the same on any Mac, whatever your own Dock holds.
     init(dock: DockState, catalog: AppCatalog = AppCatalog()) {
         canAutoApply = false
+        isInstalled = { _ in true }
         base = dock
         self.catalog = catalog
         home = dock.apps.compactMap(DockTile.stableIdentity(of:))
@@ -152,7 +167,8 @@ final class Store {
     /// outside the app clear it.
     func load(keepingUndo: Bool = false, dock: DockState? = nil, disk: [(name: String, apps: [AppItem])]? = nil) {
         generation += 1
-        base = dock ?? DockPrefs.read()
+        // A Dock that couldn't be read isn't an empty one: keep showing the last one that was.
+        base = dock ?? DockPrefs.read() ?? (reachesDock ? base : DockState())
         meta = FolderDisk.readMeta()
         defer {   // after adopting folders made elsewhere, so their apps have places too
             home = HomeOrder.adding(meta.values.flatMap(\.removed),
@@ -163,8 +179,23 @@ final class Store {
         // stays put and Undo still knows it.
         let ids = Dictionary(folders.map { ($0.name, $0.id) } + saved.compactMap { f in f.savedName.map { ($0, f.id) } },
                              uniquingKeysWith: { a, _ in a })
-        saved = (disk ?? FolderDisk.scan()).map { name, apps in
-            let tile = base.others.first { DockTile.url(of: $0)?.path == FolderDisk.url(name).path }
+        let disk = disk ?? FolderDisk.scan()
+        func dockTile(of name: String) -> [String: Any]? {
+            base.others.first { DockTile.url(of: $0)?.path == FolderDisk.url(name).path }
+        }
+        // What's remembered of folders that are no longer on disk.
+        var orphans = Set(meta.keys).subtracting(disk.map(\.name))
+        var renamed = Set<String>()
+        saved = disk.map { name, apps in
+            var tile = dockTile(of: name)
+            // Renamed in Finder: the same folder, still hiding the same apps. Until the Dock
+            // catches up, its tile goes by the old name.
+            if meta[name] == nil, let old = Self.formerName(of: apps, among: orphans, in: meta) {
+                meta[name] = meta.removeValue(forKey: old)
+                orphans.remove(old)
+                renamed.insert(old)
+                tile = tile ?? dockTile(of: old)
+            }
             let data = tile?["tile-data"] as? [String: Any] ?? [:]
             var m = meta[name] ?? Self.adopt(apps, inDock: tile != nil, dockKeys: dockKeys,
                                               lastApp: base.apps.last.flatMap(DockTile.identity(of:)))
@@ -188,6 +219,24 @@ final class Store {
         keepSelection()
         if !keepingUndo { undoManager?.removeAllActions() }   // the Dock changed under the old edits
         lastEdit = nil
+        // Deleted in Finder, but still in the Dock or still hiding apps. Only with the Dock in
+        // reach, where Apply can put that right.
+        gone = !reachesDock ? [] : orphans.union(renamed).filter { name in
+            guard !FolderDisk.exists(FolderDisk.url(name)) else { return false }
+            return meta[name]?.removed.isEmpty == false || dockTile(of: name) != nil
+        }.sorted()
+        if !gone.isEmpty && !applying { scheduleApply() }
+        afterLoad?()
+    }
+
+    /// The name a folder had before it was renamed outside the app: one that's no longer on disk
+    /// and was hiding only apps this folder holds.
+    private static func formerName(of apps: [AppItem], among orphans: Set<String>, in meta: [String: FolderMeta]) -> String? {
+        let keys = Set(apps.map(\.key))
+        return orphans.sorted().first { name in
+            guard let hidden = meta[name]?.removed, !hidden.isEmpty else { return false }
+            return hidden.allSatisfy { keys.contains($0.key) }
+        }
     }
 
     /// A folder made outside this app: if its apps aren't in the Dock, count them as hidden,
@@ -220,6 +269,8 @@ final class Store {
             self.readingDock = false
             // An Apply landed while this was reading: it's the Dock from before it.
             guard started == self.generation else { return }
+            // Unreadable this time: nothing changes, and the next check reads again.
+            guard let dock else { self.lastChanges = nil; return }
             self.refresh(to: dock, disk: disk)
         }
     }
@@ -272,11 +323,25 @@ final class Store {
         func restore(_ list: [RemovedTile]) {
             var keys = Set<String>()
             let pending = list
-                .filter { appIndex($0.key) == nil && keys.insert($0.key).inserted }
+                .filter { !shows($0) && keys.insert($0.key).inserted }
                 .sorted { (homeIndex[$0.key] ?? Int.max, $0.index) < (homeIndex[$1.key] ?? Int.max, $1.index) }
             for item in pending {
-                guard appIndex(item.key) == nil, let tile = DockTile.decode(item.tile) else { continue }
+                guard !shows(item), let tile = DockTile.decode(item.tile) else { continue }
+                // Uninstalled while it was hidden: it would come back as a question mark.
+                if let app = DockTile.url(of: tile), !isInstalled(app) { continue }
                 apps.insert(tile, at: place(item))
+            }
+        }
+        /// Whether the Dock already shows the app a hidden icon stands for. Two copies of one
+        /// app are two icons (Xcode and Xcode-beta share an identifier): one being in the Dock
+        /// doesn't stand in for the other, while both are still on this Mac.
+        func shows(_ item: RemovedTile) -> Bool {
+            let copies = apps.filter { DockTile.appKey(of: $0) == item.key }
+            guard !copies.isEmpty else { return false }
+            guard let hidden = DockTile.decode(item.tile).flatMap(DockTile.url(of:)) else { return true }
+            return copies.contains { copy in
+                guard let shown = DockTile.url(of: copy), Self.realPath(shown) != Self.realPath(hidden) else { return true }
+                return !(isInstalled(shown) && isInstalled(hidden))
             }
         }
         func place(_ item: RemovedTile) -> Int {
@@ -294,6 +359,11 @@ final class Store {
         for old in saved where !folders.contains(where: { $0.id == old.id }) {
             if let i = folderIndex(old.savedName) { others.remove(at: i) }
             comingBack += meta[old.savedName ?? ""]?.removed ?? []
+        }
+        // So do folders deleted in Finder.
+        for name in gone {
+            if let i = folderIndex(name) { others.remove(at: i) }
+            comingBack += meta[name]?.removed ?? []
         }
 
         // Pass 1: each folder's Dock tile, and apps going back to the Dock.
@@ -338,9 +408,17 @@ final class Store {
         // so an app moving between folders ends up hidden, not back in the Dock.
         for folder in folders where hides(folder) {
             let alreadyHidden = applied(folder.id).map { hides($0) ? Set($0.apps.map(\.key)) : [] } ?? []
-            let newKeys = Set(folder.apps.map(\.key)).subtracting(alreadyHidden)
-            for i in apps.indices.reversed() {
-                guard let key = DockTile.appKey(of: apps[i]), newKeys.contains(key) else { continue }
+            // One icon for each app. When the Dock has two copies of it, the one the folder
+            // holds leaves and the other stays: only one can be remembered, and brought back.
+            var leaving: [Int] = []
+            for app in folder.apps where !alreadyHidden.contains(app.key) {
+                let copies = apps.indices.filter { DockTile.appKey(of: apps[$0]) == app.key }
+                guard copies.count > 1 else { leaving += copies; continue }
+                let path = Self.realPath(app.url)
+                leaving.append(copies.first { DockTile.url(of: apps[$0]).map(Self.realPath) == path } ?? copies[0])
+            }
+            for i in leaving.sorted(by: >) {   // from the right, so the places to the left still count
+                guard let key = DockTile.appKey(of: apps[i]) else { continue }
                 newMeta[folder.name, default: FolderMeta()].removed.removeAll { $0.key == key }
                 newMeta[folder.name, default: FolderMeta()].removed.append(RemovedTile(
                     key: key, index: i, tile: DockTile.encode(apps[i]),
@@ -355,6 +433,9 @@ final class Store {
             .filter { present.contains($0) || hidden.contains($0) }
         return Plan(dock: DockState(apps: apps, others: others), meta: newMeta, home: newHome)
     }
+
+    /// Where an app really is, so two ways of writing one path compare equal.
+    private static func realPath(_ url: URL) -> String { url.resolvingSymlinksInPath().path }
 
     var preview: (apps: [DockTile], others: [DockTile]) {
         let dock = plan().dock
@@ -395,7 +476,7 @@ final class Store {
     /// Dropping one app on another makes a folder of both, named by kind as iOS does.
     @discardableResult
     func drop(_ urls: [URL], onApp target: URL) -> Bool {
-        let dropped = urls.filter { $0.pathExtension == "app" && AppKey.of($0) != AppKey.of(target) }
+        let dropped = Self.apps(urls).filter { $0.pathExtension == "app" && AppKey.of($0) != AppKey.of(target) }
         guard !dropped.isEmpty else { return false }
         record("New Folder") {
             makeFolder(apps: [target] + dropped, name: AppGroups.folderName(target) ?? dropped.compactMap(AppGroups.folderName).first)
@@ -428,7 +509,7 @@ final class Store {
     /// to it. Returns false when none of them was in a folder.
     @discardableResult
     func takeOut(_ urls: [URL]) -> Bool {
-        let keys = Set(urls.map(AppKey.of))
+        let keys = Set(Self.apps(urls).map(AppKey.of))
         guard folders.contains(where: { $0.apps.contains { keys.contains($0.key) } }) else { return false }
         record("Remove from Folder") {
             for i in folders.indices { folders[i].apps.removeAll { keys.contains($0.key) } }
@@ -655,6 +736,7 @@ final class Store {
     /// Each call takes back only what the last one added, so a folder you make yourself in
     /// the Dock below stays, and an app you've already put somewhere stays there.
     func draft(_ picks: [Suggestion], look: TileLook) {
+        guard onboarding else { return }   // a pick that lands after Not Now isn't one
         for d in drafts {
             if d.made { folders.removeAll { $0.id == d.id } }
             else if let i = index(of: d.id) { folders[i].apps.removeAll { d.apps.contains($0.key) } }
@@ -767,13 +849,18 @@ final class Store {
         guard let i = index(of: id) else { return false }
         let labels = Dictionary(folders.flatMap(\.apps).map { ($0.key, $0.label) }, uniquingKeysWith: { a, _ in a })
         var seen = Set(folders[i].apps.map(\.key))
-        let new = urls.filter { $0.pathExtension == "app" && seen.insert(AppKey.of($0)).inserted }
+        let new = Self.apps(urls).filter { $0.pathExtension == "app" && seen.insert(AppKey.of($0)).inserted }
             .map { AppItem(url: $0, label: labels[AppKey.of($0)] ?? AppInfo.name($0)) }
         let keys = Set(new.map(\.key))
         leftOut.subtract(keys)   // you put it somewhere yourself
         for j in folders.indices where j != i { folders[j].apps.removeAll { keys.contains($0.key) } }
         folders[i].apps += new
         return !new.isEmpty
+    }
+
+    /// What was dragged in, as apps: an app dragged out of a Dock folder arrives as its opener.
+    private static func apps(_ urls: [URL]) -> [URL] {
+        urls.map { $0.pathExtension == "app" ? $0 : AppOpener.app(of: $0) ?? $0 }
     }
 
     // MARK: Undo
@@ -807,8 +894,10 @@ final class Store {
     /// New folders you left without adding an app: they'd only be an empty folder in the
     /// Dock, so they go when you select something else. Not an edit, so not in Undo.
     func dropUnfilledFolders(keeping id: UUID?) {
-        guard !onboarding else { return }
+        guard !onboarding, folders.contains(where: { $0.savedName == nil && $0.apps.isEmpty && $0.id != id }) else { return }
         folders.removeAll { $0.savedName == nil && $0.apps.isEmpty && $0.id != id }
+        keepSelection()
+        scheduleApply()   // other edits were waiting for it to be filled
     }
 
     /// What suggestions leave out; Undo puts it back with the folders.
@@ -870,26 +959,32 @@ final class Store {
         pendingApply?.cancel()
         applySoon = false
         guard hasChanges || !quietly else { return }
+        errorMessage = nil   // a new try: what went wrong before no longer stands
         normalizeNames()
         // Build on the Dock as it is right now. The same read is the backup, if one is needed.
         let read = DockHelper.run("read")
+        let now = DockPrefs.state(of: read)
         // A Dock that couldn't be read is never written: the plan would be made against nothing.
         // Nothing else is written either, and you're told, rather than folders made that the
         // Dock never shows.
-        if reachesDock && read?.isEmpty != false {
+        if reachesDock && now == nil {
             errorMessage = "Dock Buddy couldn’t read your Dock’s settings, so nothing changed. Try again."
             return
         }
-        base = DockPrefs.state(of: read)
+        base = now ?? DockState()
         let plan = plan()
         let touchesDock = reachesDock && changesDock(plan)
         // Before anything is written, so Restore Previous Dock has the Dock as it was.
         // A change that leaves the Dock alone has nothing to restore, and saves none.
         let backup = touchesDock ? read.flatMap(DockPrefs.backup) : nil
+        // No copy to go back to, no change.
+        if touchesDock && backup == nil {
+            errorMessage = "Dock Buddy couldn’t keep a copy of your Dock first, so nothing changed. Try again."
+            return
+        }
+        applying = true
+        defer { applying = false }
         do {
-            for old in saved where index(of: old.id) == nil {
-                if let name = old.savedName { try FolderDisk.trash(name) }
-            }
             // Icons are drawn for light or dark. After a switch, all of them are drawn again.
             let dark = Appearance.isDark, redrawAll = Prefs.iconsDark != dark
             // A new icon on a folder the Dock shows only appears once the Dock restarts,
@@ -904,8 +999,10 @@ final class Store {
                 }
             }
             Prefs.iconsDark = dark
+            // What each folder hides is remembered before anything is hidden: an app that left
+            // the Dock with no record of it couldn't be brought back.
             if reachesDock {
-                FolderDisk.writeMeta(plan.meta)
+                try FolderDisk.writeMeta(plan.meta)
                 FolderDisk.writeOrder(plan.home)
             } else {
                 // Without the helper the plan was made against an empty Dock. Keep what's
@@ -914,13 +1011,25 @@ final class Store {
                 for folder in folders {
                     if let before = folder.savedName.flatMap({ meta[$0] }) { kept[folder.name]?.removed = before.removed }
                 }
-                FolderDisk.writeMeta(kept)
+                try FolderDisk.writeMeta(kept)
             }
-            if touchesDock && !DockPrefs.write(plan.dock) { throw DockNotWritten() }
+            if touchesDock && !DockPrefs.write(plan.dock) {
+                // The Dock is as it was, so what's remembered goes back to how it was too.
+                try? FolderDisk.writeMeta(meta)
+                FolderDisk.writeOrder(home)
+                throw DockNotWritten()
+            }
+            // Only now that the Dock no longer shows them do deleted folders go to the Trash.
+            var notTrashed: Error?
+            for old in saved where index(of: old.id) == nil {
+                guard let name = old.savedName else { continue }
+                do { try FolderDisk.trash(name) } catch { notTrashed = notTrashed ?? error }
+            }
             if touchesDock || redrawnInDock { DockPrefs.restartDock() }
             load(keepingUndo: true)
             updateOpeners(made: made)
-            if !quietly { moment = Moment(kind: touchesDock ? .applied : .updated) }
+            if let notTrashed { errorMessage = notTrashed.localizedDescription }
+            else if !quietly { moment = Moment(kind: touchesDock ? .applied : .updated) }
         } catch {
             if let backup { try? FileManager.default.removeItem(at: backup) }   // the Dock didn't change, so there's nothing to go back to
             errorMessage = error.localizedDescription
@@ -990,23 +1099,82 @@ final class Store {
 
     /// Puts the Dock back as it was before the last Apply. Each use steps one further back.
     func restorePrevious() {
-        guard let latest = DockPrefs.allBackups().first else { return }
-        DockPrefs.restore(latest)
+        guard reachesDock, let latest = DockPrefs.allBackups().first else { return }
+        // The copy is only used up once the Dock really is back as it was.
+        guard let old = DockPrefs.saved(in: latest), let now = DockPrefs.read(),
+              DockPrefs.write(Self.restored(old, over: now, folders: FolderDisk.scan(), meta: FolderDisk.readMeta())) else {
+            errorMessage = "Dock Buddy couldn’t restore your Dock, so nothing changed. Try again."
+            return
+        }
+        DockPrefs.restartDock()
         try? FileManager.default.removeItem(at: latest)
         load()
-        // The old Dock may show apps a folder was hiding. They're back, so the folder stops
-        // hiding them, and its switch says so; turning it on again hides them.
-        let shown = Set(base.apps.compactMap(DockTile.appKey(of:)))
-        var fixed = meta
-        for (name, m) in meta where m.removed.contains(where: { shown.contains($0.key) }) {
-            fixed[name]?.removed.removeAll { shown.contains($0.key) }
-            if fixed[name]?.removed.isEmpty == true { fixed[name]?.hideApps = false }
-        }
+        let fixed = Self.remembered(meta, folders: saved, before: now, after: base)
         if fixed.keys.contains(where: { fixed[$0]?.removed != meta[$0]?.removed }) {
-            FolderDisk.writeMeta(fixed)
+            try? FolderDisk.writeMeta(fixed)
             load()
         }
         moment = Moment(kind: .restored)
+    }
+
+    /// What each folder remembers, matched to the Dock that's back. An app it shows again is no
+    /// longer hidden: the folder's switch says so, and turning it on hides the app again. An
+    /// app that was in the Dock and now isn't is hidden by the folder that holds it, so deleting
+    /// that folder still brings the app back. An app that was never in the Dock stays out of it.
+    static func remembered(_ meta: [String: FolderMeta], folders: [DockFolder],
+                           before: DockState, after: DockState) -> [String: FolderMeta] {
+        let shown = Set(after.apps.compactMap(DockTile.appKey(of:)))
+        var fixed = meta
+        for folder in folders {
+            guard let name = folder.savedName, var m = fixed[name] else { continue }
+            let hidden = m.removed.count
+            m.removed.removeAll { shown.contains($0.key) }
+            if m.removed.isEmpty && hidden > 0 { m.hideApps = false }
+            if folder.inDock || folder.inMenuBar {
+                let wanted = Set(folder.apps.map(\.key)).subtracting(shown).subtracting(m.removed.map(\.key))
+                for (i, tile) in before.apps.enumerated() {
+                    guard let key = DockTile.appKey(of: tile), wanted.contains(key),
+                          !m.removed.contains(where: { $0.key == key }) else { continue }
+                    m.removed.append(RemovedTile(key: key, index: i, tile: DockTile.encode(tile),
+                                                 after: i > 0 ? DockTile.identity(of: before.apps[i - 1]) : nil))
+                    m.hideApps = true
+                }
+            }
+            fixed[name] = m
+        }
+        return fixed
+    }
+
+    /// The Dock a backup goes back to: its apps and its folders, not the Dock's other settings
+    /// (size, side, hiding), which you may have changed since for reasons of your own.
+    /// Two things keep every app in reach. A Dock folder that's no longer on disk is left out,
+    /// or it would come back as a question mark. And an app the Dock shows now stays, unless a
+    /// folder you can still open is hiding it.
+    static func restored(_ old: DockState, over now: DockState, folders: [(name: String, apps: [AppItem])],
+                         meta: [String: FolderMeta], root: URL = FolderDisk.root) -> DockState {
+        func path(_ name: String) -> String { root.appending(path: name, directoryHint: .isDirectory).path }
+        var result = old
+        let onDisk = Set(folders.map { path($0.name) })
+        result.others.removeAll { tile in
+            guard let folder = DockTile.url(of: tile)?.path, folder.hasPrefix(root.path + "/") else { return false }
+            return !onDisk.contains(folder)
+        }
+        let inDock = Set(result.others.compactMap { DockTile.url(of: $0)?.path })
+        var held = Set<String>()
+        for folder in folders where meta[folder.name]?.hideApps != false
+            && (inDock.contains(path(folder.name)) || meta[folder.name]?.inMenuBar != false) {
+            held.formUnion(folder.apps.map(\.key))
+        }
+        var shown = Set(result.apps.compactMap(DockTile.appKey(of:)))
+        for (i, tile) in now.apps.enumerated() {
+            guard let key = DockTile.appKey(of: tile), !shown.contains(key), !held.contains(key) else { continue }
+            // Right after the icon that's to its left now, when the old Dock has that one too.
+            let left = now.apps[..<i].reversed().compactMap(DockTile.appKey(of:)).first { shown.contains($0) }
+            let place = left.flatMap { left in result.apps.firstIndex { DockTile.appKey(of: $0) == left } }.map { $0 + 1 }
+            result.apps.insert(tile, at: place ?? (i == 0 ? 0 : result.apps.count))
+            shown.insert(key)
+        }
+        return result
     }
 
     // MARK: Names

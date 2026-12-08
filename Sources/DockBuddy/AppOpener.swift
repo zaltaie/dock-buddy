@@ -57,7 +57,8 @@ enum AppOpener {
 
     /// Opens the app an opener stands for, as the Dock would have.
     @MainActor static func open(_ file: URL, then done: @escaping @MainActor () -> Void) {
-        guard let app = app(of: file) else { return done() }
+        // Only ever an app: an opener is a file anyone could write, naming any path.
+        guard let app = app(of: file), app.pathExtension == "app" else { return done() }
         NSWorkspace.shared.openApplication(at: app, configuration: NSWorkspace.OpenConfiguration()) { _, error in
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
@@ -68,7 +69,7 @@ enum AppOpener {
         }
     }
 
-    @MainActor private static func cantOpen(_ app: URL) {
+    @MainActor static func cantOpen(_ app: URL) {
         NSApp.activate()
         let alert = NSAlert()
         let exists = FileManager.default.fileExists(atPath: app.path)
@@ -93,6 +94,10 @@ enum AppOpener {
             }
         }
     }
+
+    /// Waits for the icons still being drawn. Called as the app quits, so an app added a moment
+    /// before isn't left in its folder with a blank icon.
+    static func finishIcons() { queue.sync {} }
 
     private static let queue = DispatchQueue(label: "com.zaltaie.dockbuddy.app-icons", qos: .utility)
 }

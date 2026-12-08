@@ -1,4 +1,5 @@
 import AppKit
+import UniformTypeIdentifiers
 
 /// One item in the Dock, parsed from the Dock's preferences.
 struct DockTile: Identifiable {
@@ -105,11 +106,14 @@ enum TestMode {
 /// Reads and writes the Dock's preferences, the same ones `defaults` edits. Everything goes
 /// through the helper's three commands (`DockHelper`), in both editions.
 enum DockPrefs {
-    static func read() -> DockState { state(of: DockHelper.run("read")) }
+    /// Nil when the Dock couldn't be read, which is not the same as a Dock with nothing in it.
+    static func read() -> DockState? { state(of: DockHelper.run("read")) }
 
-    /// The Dock's tiles, from what the helper's `read` printed (`defaults export`).
-    static func state(of data: Data?) -> DockState {
-        let plist = data.flatMap { try? PropertyListSerialization.propertyList(from: $0, format: nil) as? [String: Any] } ?? [:]
+    /// The Dock's tiles, from what the helper's `read` printed (`defaults export`). Nil when
+    /// that isn't the Dock's settings at all: the helper didn't run, or printed nothing.
+    static func state(of data: Data?) -> DockState? {
+        guard let data, !data.isEmpty,
+              let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any] else { return nil }
         return DockState(apps: plist["persistent-apps"] as? [[String: Any]] ?? [],
                          others: plist["persistent-others"] as? [[String: Any]] ?? [])
     }
@@ -158,7 +162,7 @@ enum DockPrefs {
         let stamp = Date.now.formatted(.iso8601.year().month().day().time(includingFractionalSeconds: false))
             .replacingOccurrences(of: ":", with: ".")
         let file = backups.appending(path: "Dock \(stamp).plist")
-        guard (try? data.write(to: file)) != nil else { return nil }
+        guard (try? data.write(to: file, options: .atomic)) != nil else { return nil }   // whole, or not at all
         for old in allBackups().dropFirst(30) { try? fm.removeItem(at: old) }
         return file
     }
@@ -169,10 +173,8 @@ enum DockPrefs {
         return files.filter { $0.pathExtension == "plist" }.sorted { $0.lastPathComponent > $1.lastPathComponent }
     }
 
-    static func restore(_ backup: URL) {
-        guard let data = try? Data(contentsOf: backup), DockHelper.run("write", input: data) != nil else { return }
-        restartDock()
-    }
+    /// The Dock's icons as a backup has them. Nil when the backup can't be read.
+    static func saved(in backup: URL) -> DockState? { state(of: try? Data(contentsOf: backup)) }
 }
 
 /// Folders live in ~/Dock Folders, one real folder each, holding an opener for each app (`AppOpener`).
@@ -186,17 +188,18 @@ enum FolderDisk {
     private static var orderURL: URL { root.appending(path: ".dockorder.json") }
 
     static func readOrder() -> [String] { read(orderURL) ?? [] }
-    static func writeOrder(_ order: [String]) { write(order, to: orderURL) }
+    static func writeOrder(_ order: [String]) { try? write(order, to: orderURL) }
     static func readMeta() -> [String: FolderMeta] { read(metaURL) ?? [:] }
-    static func writeMeta(_ meta: [String: FolderMeta]) { write(meta, to: metaURL) }
+    /// Throws when it can't be saved: Apply stops there, before it hides an app it couldn't remember.
+    static func writeMeta(_ meta: [String: FolderMeta]) throws { try write(meta, to: metaURL) }
 
     private static func read<T: Decodable>(_ file: URL) -> T? {
         (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode(T.self, from: $0) }
     }
 
-    private static func write(_ value: some Encodable, to file: URL) {
-        try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        try? JSONEncoder().encode(value).write(to: file, options: .atomic)
+    private static func write(_ value: some Encodable, to file: URL) throws {
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        try JSONEncoder().encode(value).write(to: file, options: .atomic)
     }
 
     struct Entry {
@@ -325,6 +328,12 @@ enum FolderDisk {
         while clean.hasPrefix(".") { clean.removeFirst() }
         while clean.utf8.count > 200 { clean.removeLast() }   // the disk allows 255 bytes; numbering adds a few
         clean = clean.trimmingCharacters(in: .whitespaces)
+        // A name that ends like an app's ("Games.app") would make the folder a package: one file
+        // in Finder, and no longer a folder here. The dot becomes a space.
+        while case let ending = (clean as NSString).pathExtension, !ending.isEmpty,
+              UTType(filenameExtension: ending, conformingTo: .directory)?.conforms(to: .package) == true {
+            clean = ((clean as NSString).deletingPathExtension + " " + ending).trimmingCharacters(in: .whitespaces)
+        }
         return clean.isEmpty ? fallback : clean
     }
 

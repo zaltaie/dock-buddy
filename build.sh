@@ -99,6 +99,11 @@ if (( RELEASE )); then
   gh release view "$TAG" -R "$REPO" >/dev/null 2>&1 && {
     echo "$TAG is already released. Raise MARKETING_VERSION and CURRENT_PROJECT_VERSION in Resources/Version.xcconfig" >&2; exit 1; }
   [[ -s "$NOTES" ]] || { echo "Write what's new in $NOTES first" >&2; exit 1; }
+  # Sparkle offers an update only when its build number is higher than the one installed.
+  LIVE="$(curl -fsSL "https://github.com/$REPO/releases/latest/download/appcast.xml" 2>/dev/null \
+    | sed -n 's/.*<sparkle:version>\([0-9]*\)<.*/\1/p' | head -1)"
+  [[ -z "$LIVE" ]] || (( BUILD > LIVE )) || {
+    echo "Build $BUILD isn't newer than the released build $LIVE: raise CURRENT_PROJECT_VERSION in Resources/Version.xcconfig" >&2; exit 1; }
   [[ -x "$SPARKLE_BIN/sign_update" ]] || { echo "No Sparkle tools: run ./build.sh --dmg first" >&2; exit 1; }
 
   # The appcast: one item, the version in this DMG, signed with the key in the login keychain
