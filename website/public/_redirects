@@ -1,7 +1,9 @@
 # Short links. Change a target here and push; every button on the site follows.
 # Format: <path> <target> <status>
 
-# The Download buttons: the notarized DMG on the latest GitHub release
+# The Download buttons: the notarized DMG on the latest GitHub release. One for each kind of Mac:
+# /download is Apple silicon (most Macs), /download/intel is Intel.
+/download/intel   https://github.com/zaltaie/dock-buddy/releases/latest/download/Dock-Buddy-Intel.dmg   302
 /download   https://github.com/zaltaie/dock-buddy/releases/latest/download/Dock-Buddy.dmg   302
 
 # Support: GitHub's "new issue" page with the bug, idea and question forms

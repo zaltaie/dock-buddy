@@ -7,7 +7,8 @@
 <p align="center">Folders for your Dock.</p>
 
 <p align="center">
-  <a href="https://github.com/zaltaie/dock-buddy/releases/latest/download/Dock-Buddy.dmg"><b>Download</b></a> ·
+  <a href="https://github.com/zaltaie/dock-buddy/releases/latest/download/Dock-Buddy.dmg"><b>Download</b></a>
+  (<a href="https://github.com/zaltaie/dock-buddy/releases/latest/download/Dock-Buddy-Intel.dmg">Intel</a>) ·
   <a href="https://dock-buddy.pages.dev">Website</a> ·
   <a href="Documentation/GUIDE.md">Guide</a>
 </p>
@@ -25,7 +26,7 @@
 
 ## Install
 
-Download, drag to Applications, open, click Apply. Needs macOS 26.
+Download, drag to Applications, open, click Apply. Needs macOS 13 or later. Download is for Apple silicon Macs (M1 and later); Intel Macs take the Intel download.
 
 ## Build
 
