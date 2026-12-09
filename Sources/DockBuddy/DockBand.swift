@@ -9,8 +9,11 @@ import SwiftUI
 struct DockBand: View {
     @Environment(Store.self) private var store
     @Environment(\.colorScheme) private var windowScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage(Prefs.dockBackground, store: Prefs.store) private var background = DockBackground.automatic
     @State private var width: CGFloat = 1000
+    /// The smallest an icon gets in a very full Dock. Past that the Dock scrolls sideways.
+    private let smallest: CGFloat = 12
 
     var body: some View {
         // Onboarding asks for the helper itself, so the band stays out of the way under it.
@@ -44,10 +47,12 @@ struct DockBand: View {
         let reserve: CGFloat = store.onboarding ? 0 : 96
         // As big as the window allows, as the real Dock does: each icon plus a tenth for its gap,
         // after the margins, the Dock's own padding and the divider.
-        let size = min(80, max(20, (width - 40 - reserve - 24 - 14) / (count * 1.1))).rounded(.down)
+        let room = width - 40 - reserve
+        let fit = (room - 24 - 14) / (count * 1.1)
+        let size = min(80, max(smallest, fit)).rounded(.down)
         let ids = preview.apps.map(\.id) + preview.others.map(\.id)
 
-        GlassEffectContainer(spacing: 8) {
+        let dock = GlassEffectContainer(spacing: 8) {
             HStack(alignment: .bottom, spacing: (size * 0.1).rounded()) {
                 DockIcon(url: IconCache.finder, label: "Finder", size: size)
                     .dockHover("Finder", size: size)
@@ -65,11 +70,23 @@ struct DockBand: View {
             .padding(.top, 8)
             .padding(.bottom, 16)   // room for the dot under the folder you're editing
             .glassEffect(.regular, in: .rect(cornerRadius: size * 0.42 + 10))
-            .animation(.snappy(duration: 0.25), value: ids)
+            .animation(reduceMotion ? .easeOut(duration: 0.2) : .snappy(duration: 0.25), value: ids)
             // An app dragged out of a folder onto the Dock (not onto an app or a folder,
             // which take it themselves) leaves the folder and comes back to the Dock.
             .dropDestination(for: URL.self) { urls, _ in
                 withAnimation(.snappy) { _ = store.takeOut(urls) }
+            }
+        }
+        Group {
+            // More icons than fit at their smallest: the Dock scrolls sideways, so none is cut off.
+            if fit < smallest {
+                ScrollView(.horizontal) {
+                    dock.frame(minWidth: room)   // centred, the moment it does fit
+                }
+                .scrollClipDisabled()   // an icon's name shows above the Dock
+                .frame(maxWidth: room)   // its last icon stops short of the background button
+            } else {
+                dock
             }
         }
         .frame(maxWidth: .infinity)
@@ -183,9 +200,10 @@ struct DockItem: View {
             case .file: DockIcon(url: tile.url, label: tile.label, size: size).dockHover(tile.label, size: size)
             }
         }
-        .animation(.snappy(duration: 0.18), value: targeted)
+        // A drop target shrinks or grows to say so. Under Reduce Motion it still does, at once.
+        .animation(reduceMotion ? nil : .snappy(duration: 0.18), value: targeted)
         .onChange(of: targeted) { if targeted { Feedback.lineUp.play() } }
-        .transition(.scale(scale: 0.4).combined(with: .opacity))
+        .transition(reduceMotion ? .opacity : .scale(scale: 0.4).combined(with: .opacity))
     }
 
     @ViewBuilder private var app: some View {

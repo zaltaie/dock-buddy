@@ -49,6 +49,7 @@ struct Swatch: View {
     let selected: Bool
     let action: () -> Void
     @State private var hovering = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Button(action: action) {
@@ -63,7 +64,7 @@ struct Swatch: View {
             .frame(width: 22, height: 22)
             .padding(4)
             .overlay { Circle().strokeBorder(selected ? Color.accentColor : .clear, lineWidth: 2) }
-            .scaleEffect(hovering ? 1.12 : 1)
+            .scaleEffect(hovering && !reduceMotion ? 1.12 : 1)
             .contentShape(Circle())
         }
         .buttonStyle(.press)   // grows on hover, sinks while pressed, rings when chosen
@@ -73,7 +74,7 @@ struct Swatch: View {
 }
 
 /// Your own colors: drag a dot across the pad (hue across, strong to soft down), add a
-/// second dot for a gradient, and add grain.
+/// second dot for a gradient, and add grain. With VoiceOver each dot is adjustable.
 struct LookEditor: View {
     @Binding var look: TileLook
     let apps: [URL]
@@ -144,6 +145,7 @@ struct ColorPad: View {
     @Binding var dots: [TileLook.Dot]
     @State private var size = CGSize(width: 268, height: 140)
     @State private var dragging: Int?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
@@ -156,8 +158,16 @@ struct ColorPad: View {
                     .frame(width: 20, height: 20)
                     .overlay { Circle().strokeBorder(Pad.dotRing, lineWidth: 3) }
                     .shadow(color: Pad.dotShadow, radius: 3, y: 1)
-                    .scaleEffect(dragging == i ? 1.3 : 1)
+                    .scaleEffect(dragging == i && !reduceMotion ? 1.3 : 1)
                     .animation(.snappy(duration: 0.15), value: dragging)
+                    // Each dot is its own element, before it's placed, so VoiceOver finds it where
+                    // it is: up and down move it across the hues, two actions make it stronger or softer.
+                    .accessibilityElement()
+                    .accessibilityLabel(dots.count > 1 ? "Color \(i + 1)" : "Color")
+                    .accessibilityValue("Hue \(Int(dots[i].hue * 360)) degrees, strength \(Int(dots[i].vivid * 100)) percent")
+                    .accessibilityAdjustableAction { nudge(i, hue: $0 == .increment ? 0.04 : -0.04) }
+                    .accessibilityAction(named: "Stronger") { nudge(i, vivid: 0.1) }
+                    .accessibilityAction(named: "Softer") { nudge(i, vivid: -0.1) }
                     .position(x: dots[i].hue * size.width, y: (1 - dots[i].vivid) * size.height)
             }
         }
@@ -172,15 +182,16 @@ struct ColorPad: View {
                 }
                 .onEnded { _ in dragging = nil })
         .pointerStyle(.grabIdle)
-        .accessibilityElement()
-        .accessibilityLabel("Color")
-        .accessibilityValue("Hue \(Int((dots.first?.hue ?? 0) * 360)) degrees")
-        .accessibilityAdjustableAction { direction in
-            guard var dot = dots.first else { return }
-            dot.hue = (dot.hue + (direction == .increment ? 0.04 : 0.96)).truncatingRemainder(dividingBy: 1)
-            dots[0] = dot
-        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Color Pad")
         .accessibilityIdentifier("pad")
+    }
+
+    /// Moves a dot without the pointer: along the hues, which wrap round, or stronger and softer.
+    private func nudge(_ i: Int, hue: Double = 0, vivid: Double = 0) {
+        guard dots.indices.contains(i) else { return }
+        dots[i] = TileLook.Dot(hue: min(0.999, (dots[i].hue + hue + 1).truncatingRemainder(dividingBy: 1)),
+                               vivid: min(1, max(0, dots[i].vivid + vivid)))
     }
 
     private func nearest(to point: CGPoint) -> Int? {
@@ -209,6 +220,7 @@ struct CellStyle: ButtonStyle {
         let configuration: Configuration
         let selected: Bool
         @State private var hovering = false
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
         var body: some View {
             configuration.label
@@ -217,7 +229,7 @@ struct CellStyle: ButtonStyle {
                         .fill(selected ? AnyShapeStyle(.tint.opacity(0.25))
                               : AnyShapeStyle(configuration.isPressed ? Color.pressed : hovering ? Color.hovered : Color.clear))
                 }
-                .scaleEffect(configuration.isPressed ? 0.95 : 1)
+                .scaleEffect(configuration.isPressed && !reduceMotion ? 0.95 : 1)
                 .animation(.snappy(duration: 0.15), value: configuration.isPressed)
                 .onHover { hovering = $0 }
         }

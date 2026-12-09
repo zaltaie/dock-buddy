@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// First launch, five pages: what Dock Buddy does, three ways to tidy, the folders to keep,
@@ -7,7 +8,7 @@ import SwiftUI
 /// Buddy stays at the top and says one line per page; each page slides in under it; the
 /// buttons stay in one row at the bottom. Your Dock shows below only on the pages that change
 /// it: it rises as it is, then folds into folders the way you pick. Return goes on, Esc goes
-/// back, and Not Now changes nothing.
+/// back, and Not Now changes nothing. A double-click, or a key held down, takes one step.
 struct Onboarding: View {
     enum Step: Int, Comparable {
         case welcome, helper, tidy, folders, look, done
@@ -33,7 +34,10 @@ struct Onboarding: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AccessibilityFocusState private var titleFocused: Bool
     @State private var step = Step.welcome
-    @State private var forward = true
+    /// Which way the pages are sliding (`PageSlide`).
+    @State private var heading = Heading()
+    /// When the page on screen arrived (`takesInput`).
+    @State private var arrived = ContinuousClock.now
     @State private var way = Tidy.byKind
     @State private var ways: [Tidy: [Suggestion]] = [:]
     /// Your Dock's loose apps when the welcome began, before any preview put them in folders.
@@ -45,6 +49,11 @@ struct Onboarding: View {
     @State private var shown = 0
     @State private var gaze = Gaze()
     @State private var glancing = false
+    /// Buddy's glance down as your Dock folds into the first way. Kept, so that leaving the
+    /// page, Not Now or closing the window stops it before it drafts anything.
+    @State private var glance: Task<Void, Never>?
+    /// Whether your picks have been put in the Dock preview yet (`draftIfNeeded`).
+    @State private var drafted = false
     @State private var cheering = false
     @State private var applying = false
     @State private var height: CGFloat = 600
@@ -74,9 +83,7 @@ struct Onboarding: View {
                             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
                                 if page.showsDock { dockPages = max(dockPages, height) }
                             }
-                            .transition(reduceMotion ? .opacity : .asymmetric(
-                                insertion: .move(edge: forward ? .trailing : .leading).combined(with: .opacity),
-                                removal: .move(edge: forward ? .leading : .trailing).combined(with: .opacity)))
+                            .transition(reduceMotion ? .opacity : AnyTransition(PageSlide(heading: heading)))
                     }
                     .frame(minHeight: step.showsDock ? dockPages : nil, alignment: .top)
                     .padding(.top, 16)
@@ -99,7 +106,10 @@ struct Onboarding: View {
             store.onboardingShowsDock = false
             before = store.dockIconCount
         }
-        .onDisappear { store.onboarding = false }
+        .onDisappear {
+            stopGlance()
+            store.onboarding = false
+        }
         .onChange(of: step) {
             // VoiceOver starts each page at its title, once the page has slid in.
             Task {
@@ -159,7 +169,7 @@ struct Onboarding: View {
     private var footer: some View {
         HStack(spacing: 12) {
             if let back = step.back {
-                Button { go(back) } label: {
+                Button { if takesInput { go(back) } } label: {
                     Label("Back", systemImage: "chevron.left").labelStyle(.titleAndIcon)
                 }
                 .keyboardShortcut(.cancelAction)
@@ -229,16 +239,32 @@ struct Onboarding: View {
     }
 
     private func primaryAction() {
+        guard takesInput else { return }
         switch step {
         case .welcome:
             // The Mac App Store edition asks for its helper first: without it there's no Dock to show.
             if store.reachesDock { start() } else { go(.helper) }
         case .helper: if store.installHelper() { start() }
-        case .tidy: if available.isEmpty { applyPicks() } else { go(.folders) }
+        case .tidy:
+            if available.isEmpty { applyPicks() } else {
+                draftIfNeeded()
+                go(.folders)
+            }
         case .folders: go(.look)
         case .look: applyPicks()
         case .done: close()
         }
+    }
+
+    /// Whether the page takes this click or key press. It doesn't in its first half second: a
+    /// click then is the second half of a double-click on the page before, and would take two
+    /// steps, or close the last page as it arrives. Nor for a key held down: holding Return
+    /// would walk every page and apply.
+    private var takesInput: Bool {
+        guard ContinuousClock.now - arrived > .milliseconds(500) else { return false }
+        // Only a key event can be asked whether it repeats.
+        guard let event = NSApp.currentEvent, event.type == .keyDown else { return true }
+        return !event.isARepeat
     }
 
     /// A page's words: its title, one line under it, then what the page is about.
@@ -385,7 +411,9 @@ struct Onboarding: View {
     // MARK: Steps
 
     private func go(_ next: Step) {
-        forward = next > step
+        stopGlance()
+        heading.forward = next > step
+        arrived = .now
         withAnimation(Motion.page(reduceMotion)) {
             step = next
             store.onboardingShowsDock = next.showsDock && store.reachesDock
@@ -403,17 +431,31 @@ struct Onboarding: View {
             way = first
             chosen = Set((ways[first] ?? []).map(\.name))
         }
+        // Nothing loose in a Dock that already has folders (Help > Show Welcome, later on): the
+        // pages that tidy have nothing to offer, so the welcome goes straight to its tips.
+        if available.isEmpty && !store.saved.isEmpty {
+            landed = store.dockIconCount + store.saved.filter(\.inDock).count
+            before = landed
+            rememberFinished()
+            go(.done)
+            return
+        }
         go(.tidy)
-        Task {
-            if !reduceMotion {
-                try? await Task.sleep(for: .milliseconds(650))
-                glancing = true
-            }
-            guard step == .tidy else { glancing = false; return }
+        glance = Task {
+            if !reduceMotion { try? await Task.sleep(for: .milliseconds(650)) }
+            // Not Now, Back, Continue or a closed window in that time: nothing is drafted after it.
+            guard !Task.isCancelled else { return }
+            glancing = !reduceMotion
             redraft()
             try? await Task.sleep(for: .milliseconds(900))
-            glancing = false
+            if !Task.isCancelled { glancing = false }
         }
+    }
+
+    private func stopGlance() {
+        glance?.cancel()
+        glance = nil
+        glancing = false
     }
 
     private func choose(_ option: Tidy) {
@@ -425,7 +467,15 @@ struct Onboarding: View {
     }
 
     private func redraft() {
+        drafted = true
         withAnimation(Motion.dock(reduceMotion)) { store.draft(picks, look: look) }
+    }
+
+    /// Puts your picks in the Dock preview when they aren't there: the glance drafts them a
+    /// moment after its page arrives (`start`), and Continue or Apply can come first. Picks
+    /// already there are left alone, with anything you changed in the Dock yourself.
+    private func draftIfNeeded() {
+        if !drafted || !store.hasChanges { redraft() }
     }
 
     /// Your Dock as it is now, less the apps that would go into folders, plus those folders.
@@ -436,15 +486,21 @@ struct Onboarding: View {
 
     private func applyPicks() {
         guard !applying else { return }
+        draftIfNeeded()
         withAnimation(Motion.choose) { applying = true }
         Task {
             // A beat for the button to show "Applying…" before the work holds up the window.
             try? await Task.sleep(for: .milliseconds(60))
+            // Nothing waiting (the window closed in that beat, say): nothing to apply, or to cheer.
+            guard store.hasChanges else { applying = false; return }
             Prefs.newFolderLook = look   // the look you picked is the one new folders get
             let made = store.folders.count - store.saved.count
             store.apply(quietly: true)
             applying = false
-            guard store.errorMessage == nil else { return }
+            // Apply worked when it left nothing waiting. When it couldn't, an alert says why and
+            // your picks stay, so Apply can try again.
+            guard store.errorMessage == nil, !store.hasChanges else { return }
+            rememberFinished()
             Feedback.applied.play()
             landed = store.dockIconCount + max(0, made)   // the apps side as it is now, plus the new folders
             withAnimation(Motion.choose) { cheering = true }   // Buddy's eyes smile and it hops
@@ -452,13 +508,42 @@ struct Onboarding: View {
         }
     }
 
+    /// Your Dock is tidy, so the welcome is over, whatever happens to its last page: quit there
+    /// or close the window, and it doesn't come back. The page itself stays until Done.
+    private func rememberFinished() {
+        Prefs.store.set(true, forKey: Prefs.onboarded)
+    }
+
     private func close() {
         finish()
     }
 
     private func skip() {
+        stopGlance()
         store.discardDrafts()
         finish()
+    }
+}
+
+// MARK: - Sliding between pages
+
+/// Which way the welcome's pages are moving. A class, so a page reads it as it moves.
+private final class Heading {
+    var forward = true
+}
+
+/// A page's slide: in from the trailing edge and out at the leading one going forward, the
+/// other way going back. The way is read as the page moves, not when it was drawn: a page
+/// that leaves after Back was last drawn while you were going forward, and would leave by
+/// the wrong edge.
+private struct PageSlide: Transition {
+    let heading: Heading
+
+    func body(content: Content, phase: TransitionPhase) -> some View {
+        let arriving = phase == .willAppear
+        MoveTransition(edge: arriving == heading.forward ? .trailing : .leading)
+            .combined(with: .opacity)
+            .apply(content: content, phase: phase)
     }
 }
 
@@ -578,7 +663,8 @@ private struct Tally: View {
                 .font(.system(size: size, weight: .heavy))
                 .monospacedDigit()
                 .contentTransition(.numericText(value: Double(count)))
-            Text(count < before ? "icons in your Dock, down from \(before)" : "icons in your Dock")
+            let icons = count == 1 ? "icon" : "icons"
+            Text(count < before ? "\(icons) in your Dock, down from \(before)" : "\(icons) in your Dock")
                 .font(size > 40 ? .welcomeSubtitle : .welcomeRowDetail)
                 .foregroundStyle(Color.ink2)
         }
@@ -622,6 +708,7 @@ struct TidyRow: View {
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+        let icons = count == 1 ? "1 icon" : "\(count) icons"
         Button(action: choose) {
             HStack(spacing: 16) {
                 Image(systemName: chosen ? "checkmark.circle.fill" : "circle")
@@ -662,7 +749,7 @@ struct TidyRow: View {
         .animation(Motion.choose, value: chosen)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(way.title)
-        .accessibilityValue("\(way.detail) Leaves \(count) icons in your Dock.")
+        .accessibilityValue("\(way.detail) Leaves \(icons) in your Dock.")
         .accessibilityAddTraits(chosen ? [.isButton, .isSelected] : .isButton)
         .accessibilityIdentifier("tidy-\(way.rawValue)")
     }

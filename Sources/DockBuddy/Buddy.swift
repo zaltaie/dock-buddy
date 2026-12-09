@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The app's character, drawn from its icon: a chunky folder with two eyes and apps tucked
 /// in behind. Its eyes follow the pointer and blink now and then; click it and it hops.
-/// It's happy when your Dock updates.
+/// It's happy when your Dock updates. It only blinks in the window you're using.
 struct Buddy: View {
     enum Mood { case calm, happy }
     var size: CGFloat
@@ -16,6 +16,10 @@ struct Buddy: View {
     @State private var blinking = false
     @State private var hops = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.appearsActive) private var appearsActive
+    /// Not under Reduce Motion, and not in a window you aren't using: with Dock Buddy in the
+    /// background the loop isn't running at all, so it never wakes the Mac to blink unseen.
+    private var blinks: Bool { appearsActive && !reduceMotion }
 
     var body: some View {
         let u = size / 1024   // the icon's 1024-point grid
@@ -44,7 +48,7 @@ struct Buddy: View {
             try? await Task.sleep(for: .milliseconds(320))
             hop()
         }
-        .task(id: reduceMotion) { await blinkNowAndThen() }
+        .task(id: blinks) { await blinkNowAndThen() }
         .accessibilityHidden(true)
     }
 
@@ -82,9 +86,10 @@ struct Buddy: View {
     }
 
     private func blinkNowAndThen() async {
-        guard !reduceMotion else { return }
+        guard blinks else { return }
         while !Task.isCancelled {
             try? await Task.sleep(for: .seconds(.random(in: 2.5...6)))
+            guard !Task.isCancelled else { return }   // stopped mid-wait: no last blink on the way out
             withAnimation(.easeOut(duration: 0.06)) { blinking = true }
             try? await Task.sleep(for: .milliseconds(110))
             withAnimation(.easeOut(duration: 0.1)) { blinking = false }

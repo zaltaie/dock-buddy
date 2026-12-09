@@ -5,14 +5,22 @@ struct ContentView: View {
     @Environment(Store.self) private var store
     @Environment(\.openWindow) private var openWindow
     @Environment(\.undoManager) private var undoManager
-    @AppStorage(Prefs.onboarded, store: Prefs.store) private var onboarded = false
+    /// Written the moment the welcome's Apply succeeds, so quitting on its last page doesn't bring it back.
+    @AppStorage(Prefs.onboarded, store: Prefs.store) private var welcomed = false
+    /// False while the welcome is up: its last page stays until Done.
+    private var onboarded: Bool { welcomed && !store.onboarding }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         @Bindable var store = store
         Group {
             if onboarded { main } else {
-                Onboarding { withAnimation(.snappy) { onboarded = true } }
+                Onboarding {
+                    withAnimation(.snappy) {
+                        welcomed = true
+                        store.onboarding = false
+                    }
+                }
             }
         }
         // The Dock preview sits along the window's bottom edge on its own opaque surface, with
