@@ -269,13 +269,22 @@ struct FolderFace: View {
     }
 }
 
+extension EnvironmentValues {
+    /// How large app icons are drawn. 256 px in the window, where they run large and a folder's
+    /// own icon is made from them. The menu bar panel asks for 128: its icons are small, it's
+    /// what stays open all day, and each one then takes a quarter of the memory.
+    @Entry var iconPixels = 256
+}
+
 /// An app's icon, filling its frame. When the icon arrives, only this redraws.
 struct AppIcon: View {
     let url: URL?
-    var pixels = 256
+    /// Nil for the size its place asks for (`iconPixels`).
+    var pixels: Int?
+    @Environment(\.iconPixels) private var inherited
 
     var body: some View {
-        Image(nsImage: IconCache.shared.icon(url, pixels: pixels))
+        Image(nsImage: IconCache.shared.icon(url, pixels: pixels ?? inherited))
             .resizable()
             .interpolation(.high)
     }
@@ -322,8 +331,14 @@ final class IconCache {
     }
 
     /// Starts drawing these apps' icons, so they're ready before anything shows them.
-    func warm(_ urls: [URL]) {
-        for url in urls { _ = icon(url) }
+    func warm(_ urls: [URL], pixels: Int = 256) {
+        for url in urls { _ = icon(url, pixels: pixels) }
+    }
+
+    /// The window closed: the large icons only it shows are let go, about a quarter of a
+    /// megabyte each. The menu bar panel's smaller ones stay, ready for its next click.
+    func trim(above pixels: Int) {
+        images = images.filter { $0.value.size.width <= CGFloat(pixels) }
     }
 
     /// The Mac's look changed. After a switch between light and dark every icon is drawn again,

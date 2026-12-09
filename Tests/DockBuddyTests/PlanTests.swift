@@ -705,6 +705,11 @@ struct TidyTests {
         let picks = store.tidy(.favorites)
         #expect(names(picks) == ["Productivity": ["Notes", "Calendar", "Reminders"], "Social": ["Messages", "FaceTime"]])
         #expect(!picks.flatMap(\.apps).map(AppInfo.name).contains { used[$0] != nil }, "favorites stay out")
+
+        // Get Started clicked before the scan of every app is back: each Dock app is asked itself.
+        let early = Store.sample()
+        early.useCount = { used[AppInfo.name($0)] ?? 0 }
+        #expect(names(early.tidy(.favorites)) == names(picks))
     }
 
     @Test func aFolderYouHaveTakesItsKind() {

@@ -751,6 +751,9 @@ struct TidyRow: View {
         .accessibilityLabel(way.title)
         .accessibilityValue("\(way.detail) Leaves \(icons) in your Dock.")
         .accessibilityAddTraits(chosen ? [.isButton, .isSelected] : .isButton)
+        // One element in place of the button's own, so it needs the button's press back:
+        // without it VoiceOver reads the row and can't choose it.
+        .accessibilityAction(.default, choose)
         .accessibilityIdentifier("tidy-\(way.rawValue)")
     }
 }
@@ -855,6 +858,7 @@ struct PickCard: View {
         .accessibilityLabel(suggestion.name)
         .accessibilityValue(chosen ? (suggestion.apps.count == 1 ? "1 app" : "\(suggestion.apps.count) apps") : "Left out")
         .accessibilityAddTraits(chosen ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAction(.default, toggle)   // as on the rows above: the press, given back
         .accessibilityIdentifier("pick-\(suggestion.name)")
     }
 }

@@ -248,6 +248,9 @@ struct AppCatalog: Sendable {
         return AppCatalog(entries: entries, scanned: now)
     }
 
+    /// One app's use count, for when the whole scan isn't back yet.
+    static func uses(of url: URL) -> Int { usage(url).count }
+
     private static func usage(_ url: URL) -> (last: Date?, count: Int) {
         guard let item = MDItemCreateWithURL(kCFAllocatorDefault, url as CFURL) else { return (nil, 0) }
         let last = MDItemCopyAttribute(item, kMDItemLastUsedDate) as? Date

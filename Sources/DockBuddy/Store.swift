@@ -87,6 +87,9 @@ final class Store {
     /// Whether an app is still on this Mac: one uninstalled while a folder hid it doesn't come
     /// back to the Dock as a question mark. The tests' made-up Docks say yes to every app.
     @ObservationIgnored var isInstalled: (URL) -> Bool = { FileManager.default.fileExists(atPath: $0.path) }
+    /// How often you've opened an app, asked of Spotlight for that one app (`tidy`). A seam: the
+    /// tests answer for themselves.
+    @ObservationIgnored var useCount: (URL) -> Int = { AppCatalog.uses(of: $0) }
     /// Called after every load, so the app can tell when it has nothing left to show (`AppDelegate`).
     @ObservationIgnored var afterLoad: (() -> Void)?
     /// True while Apply runs: the load at its end doesn't start another.
@@ -143,6 +146,7 @@ final class Store {
     init(dock: DockState, catalog: AppCatalog = AppCatalog()) {
         canAutoApply = false
         isInstalled = { _ in true }
+        useCount = { _ in 0 }
         base = dock
         self.catalog = catalog
         home = dock.apps.compactMap(DockTile.stableIdentity(of:))
@@ -774,9 +778,23 @@ final class Store {
     }
 
     /// Icons on the apps side once these picks are applied: their apps leave, and each new
-    /// folder adds one.
+    /// folder adds one. A folder you made yourself in the Dock below counts the same way, and
+    /// an app you've already put somewhere isn't counted twice.
     func dockIconCount(after picks: [Suggestion]) -> Int {
-        dockIconCount - picks.reduce(0) { $0 + $1.apps.count } + picks.filter { $0.into == nil }.count
+        let inDock = Set(base.apps.compactMap(DockTile.appKey(of:)))
+        let drafted = Set(drafts.filter(\.made).map(\.id))
+        let yours = folders.filter { !drafted.contains($0.id) }
+        let made = yours.filter { $0.savedName == nil }
+        // Where apps are before the welcome's own picks: `draft` leaves those apps where they are.
+        let filed = Set(yours.flatMap(\.apps).map(\.key)).subtracting(drafts.filter { !$0.made }.flatMap(\.apps))
+        var leaving = Set(made.flatMap(\.apps).map(\.key)), added = made.count
+        for pick in picks {
+            let free = pick.apps.map(AppKey.of).filter { !filed.contains($0) }
+            guard !free.isEmpty else { continue }
+            leaving.formUnion(free)
+            if pick.into == nil { added += 1 }
+        }
+        return dockIconCount - leaving.intersection(inDock).count + added
     }
 
     /// One way to tidy your Dock: folders made only from apps already in it. Two apps make a
@@ -812,12 +830,16 @@ final class Store {
         case .favorites:
             // The apps you open most stay in the Dock (Spotlight's use count; your Dock's
             // order when there's none), and the rest go into folders by kind.
-            let uses = Dictionary(catalog.entries.map { ($0.key, $0.uses) }, uniquingKeysWith: max)
-            let ranked = loose.enumerated().sorted { a, b in
-                let (ua, ub) = (uses[AppKey.of(a.element)] ?? 0, uses[AppKey.of(b.element)] ?? 0)
-                return ua != ub ? ua > ub : a.offset < b.offset
+            // The scan of every app runs off the main thread, and a quick click on Get Started
+            // beats it. Until it's back, the Dock's own apps are asked one by one (a few dozen
+            // at most), so "most-used" never quietly means "first in your Dock".
+            let known = Dictionary(catalog.entries.map { ($0.key, $0.uses) }, uniquingKeysWith: max)
+            let scanned = catalog.scanned != .distantPast
+            let uses = loose.map { app in
+                known[AppKey.of(app)] ?? (scanned || AppGroups.group(of: app) == nil ? 0 : useCount(app))
             }
-            let kept = Set(ranked.prefix(Tidy.favoriteCount).map { AppKey.of($0.element) })
+            let ranked = loose.indices.sorted { uses[$0] != uses[$1] ? uses[$0] > uses[$1] : $0 < $1 }
+            let kept = Set(ranked.prefix(Tidy.favoriteCount).map { AppKey.of(loose[$0]) })
             picks = byKind(loose.filter { !kept.contains(AppKey.of($0)) })
         }
         // Biggest first; equal ones keep their order.

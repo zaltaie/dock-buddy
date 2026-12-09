@@ -84,6 +84,7 @@ struct DockBuddyApp: App {
         ) {
             Launcher()
                 .environment(store)
+                .environment(\.iconPixels, 128)
         } label: {
             menuBarIcon.image
                 .accessibilityLabel("Dock Buddy")
@@ -333,7 +334,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         #endif
         // The menu bar's icons are drawn before its first click.
-        IconCache.shared.warm(store.menuBarFolders.flatMap(\.appURLs))
+        IconCache.shared.warm(store.menuBarFolders.flatMap(\.appURLs), pixels: 128)
         // Icons follow light and dark: the app's own, and the apps' icons in your Dock folders.
         store.updateOpeners()
         appearance = NSApp.observe(\.effectiveAppearance) { [weak self] _, _ in
@@ -346,7 +347,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // without an icon of its own in the Dock. Opening a window brings the icon back.
         let center = NotificationCenter.default
         center.addObserver(forName: NSWindow.willCloseNotification, object: nil, queue: .main) { [weak self] _ in
-            DispatchQueue.main.async { MainActor.assumeIsolated { self?.leaveDockIfWindowless() } }
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    if !self.hasAppWindow { IconCache.shared.trim(above: 128) }   // only the window draws them large
+                    self.leaveDockIfWindowless()
+                }
+            }
         }
         center.addObserver(forName: NSWindow.didBecomeKeyNotification, object: nil, queue: .main) { [weak self] note in
             let window = note.object as? NSWindow
