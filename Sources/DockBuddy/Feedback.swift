@@ -15,6 +15,8 @@ enum Prefs {
     static let menuBarIcon = "menuBarIcon"
     static let launcherSize = "launcherSize"
     static let suggestionsShown = "suggestionsExpanded"
+    /// Whether suggestions are offered at all: in the sidebar and when you have no folders.
+    static let showSuggestions = "showSuggestions"
     static let hiddenSuggestions = "hiddenSuggestions"
     static let leftOutApps = "leftOutApps"
     static let dockBackground = "dockBackground"

@@ -1,3 +1,4 @@
 - Build Your Own: on the welcome, make your own folders and click the apps that go in each, or start from the suggested ones.
 - Apps in a folder open straight away, without starting Dock Buddy. Your folders keep working even if Dock Buddy is removed.
 - Changes reach your Dock without the window pausing while folder icons are saved.
+- A larger sidebar. Hide a suggestion you don't need, or all of them, and Dock Buddy remembers.

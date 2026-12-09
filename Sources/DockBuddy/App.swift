@@ -6,6 +6,7 @@ import SwiftUI
 struct DockBuddyApp: App {
     @NSApplicationDelegateAdaptor private var delegate: AppDelegate
     @AppStorage(Prefs.menuBarIcon, store: Prefs.store) private var menuBarIcon = MenuBarIcon.buddy
+    @AppStorage(Prefs.showSuggestions, store: Prefs.store) private var showSuggestions = true
 
     var body: some Scene {
         let store = delegate.store
@@ -31,7 +32,7 @@ struct DockBuddyApp: App {
                     withAnimation(.snappy) { store.tidyUp() }
                     Feedback.made.play()
                 }
-                .disabled(!editing || store.suggestions.isEmpty)
+                .disabled(!editing || !showSuggestions || store.suggestions.isEmpty)
                 Button("Show Hidden Suggestions") { withAnimation(.snappy) { store.showHiddenSuggestions() } }
                     .disabled(store.onboarding || !store.hasHiddenSuggestions)
                 Button("Add Apps…") { store.addingApps = true }
@@ -40,6 +41,10 @@ struct DockBuddyApp: App {
                 Divider()
                 Button("Delete Folder") { withAnimation(.snappy) { store.delete(store.selection) } }
                     .disabled(!editing || store.selection == nil)
+            }
+            // Beside Show Sidebar: suggestions are part of what the sidebar shows.
+            CommandGroup(after: .sidebar) {
+                Toggle("Show Suggestions", isOn: $showSuggestions)
             }
             CommandGroup(after: .newItem) {
                 Divider()
@@ -159,6 +164,7 @@ private struct GeneralSettings: View {
 private struct FolderSettings: View {
     @Environment(Store.self) private var store
     @State private var newLook = Prefs.newFolderLook
+    @AppStorage(Prefs.showSuggestions, store: Prefs.store) private var showSuggestions = true
 
     var body: some View {
         Form {
@@ -181,10 +187,13 @@ private struct FolderSettings: View {
             }
 
             Section {
+                // copy-lint: ignore caps - a switch row, in sentence case as System Settings writes them
+                Toggle("Show suggestions", isOn: $showSuggestions)
+                    .accessibilityIdentifier("settings-suggestions")
                 Button("Show Hidden Suggestions") {
                     withAnimation(.snappy) { store.showHiddenSuggestions() }
                 }
-                .disabled(!store.hasHiddenSuggestions)
+                .disabled(!showSuggestions || !store.hasHiddenSuggestions)
                 .accessibilityIdentifier("settings-show-suggestions")
             } header: {
                 Text("Suggestions")

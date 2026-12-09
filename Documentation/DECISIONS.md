@@ -313,3 +313,10 @@ The owner: "set it up so the onboarding has a build your own option instead of j
 - Tests: `shortcutsOpenTheirAppsWithoutDockBuddy` (macOS resolves the shortcut to the app), `syncSwapsOldOpenersForShortcuts`. Checked in a test copy through accessibility, light and dark: two folders built and applied, folder and shortcut icons on disk.
 - **Version 1.3 (4).**
 - **Not done:** moving the rest of Apply off the main thread (about 35 ms of helper runs), and the Keep Favorites fallback that asks Spotlight on the main thread when the app scan isn't back yet (rare, 16–52 ms).
+
+Same day, after "improve left hand side, use more macOS 27 and Liquid Glass design, make it slightly larger, let users remove and hide suggestions if not needed and remember that":
+
+- **A larger sidebar**: `sidebarRowSize` large, folder tiles 36 → 40 pt, a little more padding, and the column 260 pt wide by default (220–320).
+- **Hide one suggestion** with the ✕ that shows on its row under the pointer, a trailing swipe, or right-click, as before. Hidden ones were already remembered.
+- **Hide them all**: the eye on the Suggestions header (`sectionActions`) turns suggestions off, in the sidebar and on the empty page with no folders, and Tidy Up Dock with them. Remembered (`showSuggestions`). View → Show Suggestions and Settings → Folders → Show suggestions turn them back on.
+- **The sidebar stays the system's.** On this Mac (macOS 27.0, SDK 27.2) a `NavigationSplitView` sidebar draws full height, not as an inset floating panel. It stayed that way with the Dock preview removed and with `backgroundExtensionEffect` on the folder page's tint (tried in a test copy, not kept). No custom glass was painted on it: Apple's guidance is that the system draws navigation glass and content doesn't get its own.

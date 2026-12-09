@@ -101,7 +101,7 @@ struct ContentView: View {
     private var main: some View {
         NavigationSplitView {
             Sidebar()
-                .navigationSplitViewColumnWidth(min: 200, ideal: 230, max: 300)
+                .navigationSplitViewColumnWidth(min: 220, ideal: 260, max: 320)
         } detail: {
             if let folder = store.binding(for: store.selection) {
                 FolderEditor(folder: folder)
@@ -147,9 +147,10 @@ struct MomentToast: View {
 struct Welcome: View {
     @Environment(Store.self) private var store
     @State private var gaze = Gaze()
+    @AppStorage(Prefs.showSuggestions, store: Prefs.store) private var showSuggestions = true
 
     var body: some View {
-        let suggestions = store.suggestions
+        let suggestions = showSuggestions ? store.suggestions : []
         VStack(spacing: 20) {
             WatchingBuddy(gaze: gaze, space: "welcome", size: 140)
             VStack(spacing: 6) {
@@ -249,10 +250,12 @@ struct Sidebar: View {
     @Environment(Store.self) private var store
     /// Click Suggestions to fold it away; it stays folded.
     @AppStorage(Prefs.suggestionsShown, store: Prefs.store) private var suggestionsShown = true
+    /// Off: no suggestions anywhere until you turn them back on (View menu, Settings → Folders).
+    @AppStorage(Prefs.showSuggestions, store: Prefs.store) private var showSuggestions = true
 
     var body: some View {
         @Bindable var store = store
-        let suggestions = store.suggestions
+        let suggestions = showSuggestions ? store.suggestions : []
         List(selection: $store.selection) {
             if !store.folders.isEmpty {
                 Section("Folders") {
@@ -271,8 +274,19 @@ struct Sidebar: View {
                 Section("Suggestions", isExpanded: $suggestionsShown) {
                     ForEach(suggestions) { SuggestionRow(suggestion: $0) }
                 }
+                .sectionActions {
+                    // Not wanted at all: the section goes, and stays gone.
+                    Button("Hide Suggestions", systemImage: "eye.slash") {
+                        withAnimation(.snappy) { showSuggestions = false }
+                    }
+                    .labelStyle(.iconOnly)
+                    .help("Hide Suggestions. Show them again from the View menu.")
+                    .accessibilityIdentifier("hide-suggestions")
+                }
             }
         }
+        // Larger rows, as Mail and Finder offer: folders are pictures, and read better bigger.
+        .environment(\.sidebarRowSize, .large)
         .onDeleteCommand { withAnimation(.snappy) { store.delete(store.selection) } }
     }
 }
@@ -324,7 +338,7 @@ struct FolderRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            FolderTileView(apps: folder.appURLs, look: folder.look, size: 36)
+            FolderTileView(apps: folder.appURLs, look: folder.look, size: 40)
             VStack(alignment: .leading, spacing: 2) {
                 Text(folder.displayName)
                     .lineLimit(1)
@@ -342,17 +356,20 @@ struct FolderRow: View {
                     .accessibilityLabel("Not applied yet")
             }
         }
-        .padding(.vertical, 2)
+        .padding(.vertical, 4)
     }
 }
 
+/// A suggestion: make it with the plus, or hide it with the cross that shows under the pointer
+/// (a swipe or right-click does the same). A hidden one isn't offered again.
 struct SuggestionRow: View {
     let suggestion: Suggestion
     @Environment(Store.self) private var store
+    @State private var hovering = false
 
     var body: some View {
         HStack(spacing: 12) {
-            FolderTileView(apps: store.previewApps(for: suggestion), look: store.look(for: suggestion), size: 36)
+            FolderTileView(apps: store.previewApps(for: suggestion), look: store.look(for: suggestion), size: 40)
                 .opacity(0.7)
             VStack(alignment: .leading, spacing: 2) {
                 Text(suggestion.name)
@@ -364,6 +381,17 @@ struct SuggestionRow: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
+            if hovering {
+                Button(action: hide) {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.title3)
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.borderless)
+                .help("Hide Suggestion")
+                .accessibilityLabel("Hide \(suggestion.name)")
+                .transition(.opacity)
+            }
             Button {
                 withAnimation(.snappy) { store.accept(suggestion) }
                 Feedback.made.play()
@@ -376,8 +404,17 @@ struct SuggestionRow: View {
             .accessibilityLabel(suggestion.into == nil ? "Make \(suggestion.name) Folder" : suggestion.action)
             .accessibilityIdentifier("suggest-\(suggestion.name)")
         }
-        .padding(.vertical, 2)
+        .padding(.vertical, 4)
+        .contentShape(Rectangle())
+        .onHover { over in withAnimation(.snappy(duration: 0.15)) { hovering = over } }
+        .swipeActions(edge: .trailing) {
+            Button("Hide", systemImage: "eye.slash", action: hide)
+        }
         .contextMenu { SuggestionMenu(suggestion: suggestion) }
+    }
+
+    private func hide() {
+        withAnimation(.snappy) { store.hide(suggestion) }
     }
 }
 
