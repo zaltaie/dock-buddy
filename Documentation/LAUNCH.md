@@ -17,7 +17,7 @@ From a private project to a public Mac app. Tick each box in order; the later on
 - [ ] **Try the download on another Mac**, or in a new user account on this one (System Settings → Users & Groups). Download from the website, open the DMG, drag to Applications, open, Continue, Apply. A first-time user's experience is the launch.
 - [ ] **Pick a license** (see "License" below), add it as `LICENSE`, and say so in the README.
 - [ ] **Set the repo's social preview**: GitHub → the repo → Settings → Social preview → upload `docs/og.png`. Links to the repo then show the picture.
-- [ ] **Make a 20–30 second screen recording**: your messy Dock, Continue, Apply, the tidy Dock, a folder opening from the menu bar. Put it at the top of the README and the website. It's the single thing that sells a Dock app.
+- [x] **A screen recording** (December 8, 2026): a 35-second cut for Reddit and a setup video on the release page (`Dock-Buddy-Setup.mp4`), with a short loop at the top of the README. Recorded in test mode, so they show Apple's apps, not yours.
 
 ## 3. Mac App Store (in progress in another session)
 
