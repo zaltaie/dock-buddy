@@ -18,7 +18,7 @@
 
 ## Features
 
-- Sorts your Dock into folders and keeps your most-used apps out
+- Sorts your Dock into folders, or build your own
 - Folders in the menu bar too
 - A look for each folder
 - Undo anything. No account, no tracking

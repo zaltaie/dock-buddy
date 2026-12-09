@@ -1,4 +1,3 @@
-- A simpler welcome: your most-used apps stay in your Dock and the rest are sorted into folders by kind.
-- Click a folder to leave it out, or turn off Keep most-used apps in the Dock to sort every app.
-- The welcome is white in light mode, and its numbers match its titles.
-- Dock Buddy is now open source under the GPL-3.0.
+- Build Your Own: on the welcome, make your own folders and click the apps that go in each, or start from the suggested ones.
+- Apps in a folder open straight away, without starting Dock Buddy. Your folders keep working even if Dock Buddy is removed.
+- Changes reach your Dock without the window pausing while folder icons are saved.

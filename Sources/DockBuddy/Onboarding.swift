@@ -2,8 +2,9 @@ import AppKit
 import SwiftUI
 
 /// First launch, four pages: what Dock Buddy does, the folders to keep, a look and Apply, then
-/// what changed and where things are. Every folder is made from apps already in your Dock, and
-/// the apps you open most stay out of them unless you say otherwise.
+/// what changed and where things are. Every folder is made from apps already in your Dock: the
+/// suggested ones (the apps you open most stay out of them unless you say otherwise), or ones
+/// you build yourself, clicking the apps that go in each.
 ///
 /// Buddy stays at the top and says one line per page; each page slides in under it; the
 /// buttons stay in one row at the bottom. Your Dock shows below only on the pages that change
@@ -37,6 +38,14 @@ struct Onboarding: View {
     @State private var heading = Heading()
     /// When the page on screen arrived (`takesInput`).
     @State private var arrived = ContinuousClock.now
+    /// Suggested folders, or ones you build yourself.
+    @State private var mode = FolderMode.suggested
+    /// The folders you build, and the one the apps you click go into.
+    @State private var own: [OwnFolder] = []
+    @State private var editing: UUID?
+    @FocusState private var naming: UUID?
+    /// The apps in your Dock that aren't in a folder, as the welcome found them.
+    @State private var dockApps: [DockApp] = []
     @State private var way = Tidy.favorites
     @State private var ways: [Tidy: [Suggestion]] = [:]
     @State private var chosen: Set<String> = []
@@ -58,12 +67,19 @@ struct Onboarding: View {
     @State private var dockPages: CGFloat = 0
 
     private var offered: [Suggestion] { ways[way] ?? [] }
-    private var picks: [Suggestion] { offered.filter { chosen.contains($0.name) } }
+    private var picks: [Suggestion] {
+        switch mode {
+        case .suggested: offered.filter { chosen.contains($0.name) }
+        case .own: own.enumerated().filter { !$0.element.apps.isEmpty }.map { $0.element.suggestion(title(of: $0.offset)) }
+        }
+    }
     private var after: Int { store.dockIconCount(after: picks) }
     /// Keeping your favorites out comes first: it's the way the page starts.
     private var available: [Tidy] { Tidy.allCases.filter { !(ways[$0] ?? []).isEmpty } }
-    /// Nothing in your Dock to sort: the folders page asks you to make a folder yourself.
-    private var nothingToSort: Bool { step == .folders && available.isEmpty }
+    /// Nothing in your Dock to sort or build from: the folders page asks you to make a folder
+    /// in the Dock below.
+    private var dockOnly: Bool { available.isEmpty && dockApps.isEmpty }
+    private var nothingToSort: Bool { step == .folders && dockOnly }
     /// The switch shows when it changes something: with few apps, both ways make the same folders.
     private var offersFavorites: Bool { available.count == 2 && ways[.favorites] != ways[.byKind] }
 
@@ -81,7 +97,8 @@ struct Onboarding: View {
                         pageBody
                             .id(page)
                             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
-                                if page.showsDock { dockPages = max(dockPages, height) }
+                                // Build Your Own is the tallest by far; the other pages don't take its height.
+                                if page.showsDock && !(page == .folders && mode == .own) { dockPages = max(dockPages, height) }
                             }
                             .transition(reduceMotion ? .opacity : AnyTransition(PageSlide(heading: heading)))
                     }
@@ -146,7 +163,11 @@ struct Onboarding: View {
         switch step {
         case .welcome: "Hi, I’m Buddy!"
         case .helper: nil
-        case .folders: available.isEmpty ? "Nothing to sort yet." : chosen.isEmpty ? "Nothing to tuck away." : way.bubble
+        case .folders:
+            if dockOnly { "Nothing to sort yet." }
+            // Building your own, the count is Buddy's to say: the page has no room for it below.
+            else if mode == .own { picks.isEmpty ? "Your Dock, your way." : after < before ? "\(after) icons, down from \(before)!" : "Looking tidy!" }
+            else { chosen.isEmpty ? "Nothing to tuck away." : way.bubble }
         case .look: "Now make them yours."
         case .done: "All tidy!"
         }
@@ -209,7 +230,7 @@ struct Onboarding: View {
         switch step {
         case .welcome: "Continue"
         case .helper: "Install Helper…"
-        case .folders: available.isEmpty ? (applying ? "Applying…" : "Apply") : "Continue"
+        case .folders: dockOnly ? (applying ? "Applying…" : "Apply") : "Continue"
         case .look: applying ? "Applying…" : "Apply"
         case .done: "Done"
         }
@@ -219,7 +240,7 @@ struct Onboarding: View {
         switch step {
         case .welcome: "onboarding-start"
         case .helper: "onboarding-helper"
-        case .folders: available.isEmpty ? "onboarding-apply" : "onboarding-continue"
+        case .folders: dockOnly ? "onboarding-apply" : "onboarding-continue"
         case .look: "onboarding-apply"
         case .done: "onboarding-done"
         }
@@ -228,7 +249,7 @@ struct Onboarding: View {
     /// While Apply works the button stays blue and says "Applying…"; a second click does nothing.
     private var primaryDisabled: Bool {
         switch step {
-        case .folders: available.isEmpty ? !store.hasChanges || cheering : chosen.isEmpty
+        case .folders: dockOnly ? !store.hasChanges || cheering : picks.isEmpty
         case .look: picks.isEmpty || cheering
         default: false
         }
@@ -242,8 +263,9 @@ struct Onboarding: View {
             if store.reachesDock { start() } else { go(.helper) }
         case .helper: if store.installHelper() { start() }
         case .folders:
-            if available.isEmpty { applyPicks() } else {
-                draftIfNeeded()
+            if dockOnly { applyPicks() } else {
+                // A name you typed reaches the Dock below when you leave its field; Continue may come first.
+                if mode == .own { redraft() } else { draftIfNeeded() }
                 go(.look)
             }
         case .look: applyPicks()
@@ -272,6 +294,7 @@ struct Onboarding: View {
             if let subtitle {
                 Text(subtitle)
                     .font(.welcomeSubtitle)
+                    .contentTransition(.opacity)
                     .foregroundStyle(Color.ink2)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 8)
@@ -316,40 +339,111 @@ struct Onboarding: View {
 
     /// Your Dock, already sorted: the apps you open most stay where they are and the rest sit in
     /// folders by kind. A click leaves a folder out; one switch puts the favorites in folders too.
+    /// Or Build Your Own: make a folder, then click the apps that go in it.
     private var folders: some View {
-        let empty = available.isEmpty
-        return page(title: empty ? "Make Your First Folder" : "Choose Your Folders",
-                    subtitle: empty ? "Drag one app onto another in your Dock below."
-                                    : "Click a folder to leave it out. Its apps stay in your Dock.") {
-            if !empty {
-                VStack(spacing: 20) {
-                    LazyVGrid(columns: Array(repeating: GridItem(.fixed(128), spacing: 16), count: min(max(offered.count, 1), 6)),
-                              spacing: 20) {
-                        ForEach(Array(offered.enumerated()), id: \.element.id) { order, suggestion in
-                            PickCard(suggestion: suggestion, look: look, chosen: chosen.contains(suggestion.name)) {
-                                withAnimation(Motion.choose) {
-                                    if !chosen.insert(suggestion.name).inserted { chosen.remove(suggestion.name) }
-                                }
-                                redraft()
-                            }
-                            .arrives(order)
+        let subtitle = dockOnly ? "Drag one app onto another in your Dock below."
+            : mode == .own ? fillingLine
+            : "Click a folder to leave it out. Its apps stay in your Dock."
+        return page(title: dockOnly ? "Make Your First Folder" : "Choose Your Folders", subtitle: subtitle) {
+            if !dockOnly {
+                VStack(spacing: mode == .own ? 16 : 20) {
+                    if !available.isEmpty {
+                        Picker("Folders", selection: Binding(get: { mode }, set: switchMode)) {
+                            Text("Suggested").tag(FolderMode.suggested)
+                            Text("Build Your Own").tag(FolderMode.own)
                         }
-                    }
-                    if offersFavorites {
-                        // copy-lint: ignore caps - a switch row, in sentence case as System Settings writes them
-                        Toggle("Keep most-used apps in the Dock", isOn: Binding(
-                            get: { way == .favorites },
-                            set: { choose($0 ? .favorites : .byKind) }
-                        ))
-                        .toggleStyle(.switch)
-                        .controlSize(.small)
-                        .font(.welcomeRowDetail)
+                        .pickerStyle(.segmented)
+                        .labelsHidden()
+                        .controlSize(.large)
                         .fixedSize()
-                        .accessibilityIdentifier("onboarding-favorites")
+                        .accessibilityIdentifier("onboarding-mode")
                     }
-                    Tally(count: after, before: before, size: 34)
+                    switch mode {
+                    case .suggested: suggested
+                    case .own: builder
+                    }
+                    if mode == .suggested { Tally(count: after, before: before, size: 34) }
                 }
             }
+        }
+    }
+
+    private var suggested: some View {
+        VStack(spacing: 20) {
+            LazyVGrid(columns: Array(repeating: GridItem(.fixed(128), spacing: 16), count: min(max(offered.count, 1), 6)),
+                      spacing: 20) {
+                ForEach(Array(offered.enumerated()), id: \.element.id) { order, suggestion in
+                    PickCard(suggestion: suggestion, look: look, chosen: chosen.contains(suggestion.name)) {
+                        withAnimation(Motion.choose) {
+                            if !chosen.insert(suggestion.name).inserted { chosen.remove(suggestion.name) }
+                        }
+                        redraft()
+                    }
+                    .arrives(order)
+                }
+            }
+            if offersFavorites {
+                // copy-lint: ignore caps - a switch row, in sentence case as System Settings writes them
+                Toggle("Keep most-used apps in the Dock", isOn: Binding(
+                    get: { way == .favorites },
+                    set: { choose($0 ? .favorites : .byKind) }
+                ))
+                .toggleStyle(.switch)
+                .controlSize(.small)
+                .font(.welcomeRowDetail)
+                .fixedSize()
+                .accessibilityIdentifier("onboarding-favorites")
+            }
+        }
+    }
+
+    /// What a click on an app does now, as Build Your Own's subtitle.
+    private var fillingLine: String {
+        guard let index = own.firstIndex(where: { $0.id == editing }) else { return "Click an app to start a folder." }
+        return "Click apps to put them in \(title(of: index))."
+    }
+
+    /// Your folders along the top, the one being filled ringed, then the apps in your Dock. A
+    /// click puts an app in that folder, or takes it out again; an app in another folder moves.
+    private var builder: some View {
+        let filling = own.firstIndex { $0.id == editing }
+        let homes = Dictionary(own.enumerated().flatMap { index, folder in folder.apps.map { (AppKey.of($0), index) } },
+                               uniquingKeysWith: { first, _ in first })
+        return VStack(spacing: 8) {
+            LazyVGrid(columns: Array(repeating: GridItem(.fixed(112), spacing: 12), count: min(own.count + 1, 7)), spacing: 12) {
+                ForEach($own) { $folder in
+                    let index = own.firstIndex { $0.id == folder.id } ?? 0
+                    OwnFolderCard(folder: $folder, placeholder: title(of: index), look: look,
+                                  filling: folder.id == editing, naming: $naming,
+                                  select: { withAnimation(Motion.choose) { editing = folder.id } },
+                                  delete: { deleteOwn(folder.id) })
+                }
+                NewFolderCard {
+                    addOwn()
+                    naming = editing   // a new folder's name is ready to type
+                }
+            }
+            // Your Dock's apps in a tray of its own, two rows and a peek at the third, so the folders,
+            // the count and the Dock below stay in view however many apps there are.
+            ScrollView {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 68, maximum: 68), spacing: 4)], spacing: 12) {
+                    ForEach(dockApps) { app in
+                        let home = homes[app.key]
+                        DockAppCell(app: app, inFolder: home.map { title(of: $0) }, inFilling: home != nil && home == filling) {
+                            toggle(app)
+                        }
+                    }
+                }
+                .padding(16)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .frame(maxWidth: 780, maxHeight: 160)
+            .fixedSize(horizontal: false, vertical: true)
+            .background(Color.primary.opacity(0.035), in: .rect(cornerRadius: 12, style: .continuous))
+        }
+        .onChange(of: naming) { left, now in
+            if let now { editing = now }       // clicking a name picks its folder
+            if left != nil { redraft() }       // a name reaches the Dock below as you leave it
         }
     }
 
@@ -415,14 +509,20 @@ struct Onboarding: View {
     private func start() {
         if ways.isEmpty {
             before = store.dockIconCount
+            dockApps = store.looseDockApps.map(DockApp.init)
             ways = Dictionary(uniqueKeysWithValues: Tidy.allCases.map { ($0, store.tidy($0)) })
             let first = available.first ?? .byKind
             way = first
             chosen = Set((ways[first] ?? []).map(\.name))
+            // Nothing to suggest, but apps to build from: the page starts on Build Your Own.
+            if available.isEmpty && !dockApps.isEmpty {
+                mode = .own
+                addOwn()
+            }
         }
         // Nothing loose in a Dock that already has folders (Help > Show Welcome, later on): the
         // pages that tidy have nothing to offer, so the welcome goes straight to its tips.
-        if available.isEmpty && !store.saved.isEmpty {
+        if dockOnly && !store.saved.isEmpty {
             landed = store.dockIconCount + store.saved.filter(\.inDock).count
             before = landed
             rememberFinished()
@@ -454,6 +554,56 @@ struct Onboarding: View {
         withAnimation(Motion.choose) {
             way = option
             chosen = Set((ways[option] ?? []).map(\.name)).subtracting(leftOut)
+        }
+        redraft()
+    }
+
+    /// Suggested or Build Your Own. Each keeps its own picks, so switching back finds them.
+    private func switchMode(_ next: FolderMode) {
+        guard next != mode else { return }
+        withAnimation(Motion.choose) {
+            mode = next
+            if next == .own && own.isEmpty { addOwn() }
+        }
+        redraft()
+    }
+
+    /// The name a folder you build gets when you leave its name empty, as Apply would number it.
+    private func title(of index: Int) -> String {
+        guard own.indices.contains(index) else { return "New Folder" }
+        let name = own[index].name.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !name.isEmpty { return name }
+        return index == 0 ? "New Folder" : "New Folder \(index + 1)"
+    }
+
+    private func addOwn() {
+        let folder = OwnFolder()
+        withAnimation(Motion.choose) {
+            own.append(folder)
+            editing = folder.id
+        }
+    }
+
+    private func deleteOwn(_ id: UUID) {
+        withAnimation(Motion.choose) {
+            own.removeAll { $0.id == id }
+            if editing == id { editing = own.last?.id }
+        }
+        redraft()
+    }
+
+    /// Puts an app in the folder being filled, or takes it out of it. An app in another folder
+    /// moves. With no folder yet, the first click makes one.
+    private func toggle(_ app: DockApp) {
+        if !own.contains(where: { $0.id == editing }) { addOwn() }
+        guard let i = own.firstIndex(where: { $0.id == editing }) else { return }
+        withAnimation(Motion.choose) {
+            if own[i].apps.contains(where: { AppKey.of($0) == app.key }) {
+                own[i].apps.removeAll { AppKey.of($0) == app.key }
+            } else {
+                for j in own.indices { own[j].apps.removeAll { AppKey.of($0) == app.key } }
+                own[i].apps.append(app.url)
+            }
         }
         redraft()
     }
@@ -758,6 +908,198 @@ struct PickCard: View {
         // without it VoiceOver reads the card and can't turn it on or off.
         .accessibilityAction(.default, toggle)
         .accessibilityIdentifier("pick-\(suggestion.name)")
+    }
+}
+
+// MARK: - Building your own
+
+/// How the folders page starts: the suggested folders, or ones you build.
+enum FolderMode: Hashable { case suggested, own }
+
+/// A folder you build on the welcome. Its name may be empty: it then gets "New Folder".
+private struct OwnFolder: Identifiable, Equatable {
+    let id = UUID()
+    var name = ""
+    var apps: [URL] = []
+
+    /// As a pick for the Dock preview and Apply. The group only has to be unique.
+    func suggestion(_ title: String) -> Suggestion {
+        Suggestion(name: title, apps: apps, into: nil, group: "own-\(id.uuidString)", inDock: apps.count)
+    }
+}
+
+/// An app in your Dock, with its name read once.
+private struct DockApp: Identifiable {
+    let url: URL
+    let key: String
+    let name: String
+    var id: String { key }
+
+    init(_ url: URL) {
+        self.url = url
+        key = AppKey.of(url)
+        name = AppInfo.name(url)
+    }
+}
+
+/// A folder you're building: its tile (ringed while the apps you click go into it), its name to
+/// type, and how many apps it holds. The pointer over it shows a button that deletes it.
+private struct OwnFolderCard: View {
+    @Binding var folder: OwnFolder
+    let placeholder: String
+    let look: TileLook
+    let filling: Bool
+    var naming: FocusState<UUID?>.Binding
+    let select: () -> Void
+    let delete: () -> Void
+    @State private var hovering = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private let tile: CGFloat = 64
+
+    var body: some View {
+        VStack(spacing: 6) {
+            Button(action: select) {
+                FolderTileView(apps: folder.apps, look: look, size: tile)
+                    .padding(4)
+                    .overlay {
+                        // Concentric with the tile: its corner (186 on the 1024 grid) plus the gap.
+                        RoundedRectangle(cornerRadius: tile * 186 / 1024 + 4, style: .continuous)
+                            .strokeBorder(filling ? Color.accentColor : .clear, lineWidth: 2.5)
+                    }
+                    .scaleEffect(hovering && !reduceMotion ? 1.04 : 1)
+            }
+            .buttonStyle(.press)
+            .overlay(alignment: .topLeading) {
+                if hovering {
+                    Button(action: delete) {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.title2)
+                            .symbolRenderingMode(.palette)
+                            .foregroundStyle(Color.white, Color.ink3)
+                            .background(Circle().fill(Color.welcomePage).padding(2))
+                    }
+                    .buttonStyle(.press)
+                    .help("Delete Folder")
+                    .accessibilityLabel("Delete \(placeholder)")
+                    .transition(.opacity)
+                }
+            }
+            .accessibilityLabel(placeholder)
+            .accessibilityValue(count)
+            .accessibilityAddTraits(filling ? [.isButton, .isSelected] : .isButton)
+            TextField(placeholder, text: $folder.name)
+                .textFieldStyle(.plain)
+                .font(.welcomeRowTitle)
+                .multilineTextAlignment(.center)
+                .focused(naming, equals: folder.id)
+                .padding(.vertical, 4)
+                .padding(.horizontal, 8)
+                .background {
+                    Capsule()
+                        .fill(Color.primary.opacity(naming.wrappedValue == folder.id ? 0.07 : hovering ? 0.04 : 0))
+                }
+                .accessibilityLabel("Folder name")
+                .accessibilityIdentifier("own-name")
+            Text(count)
+                .font(.welcomeRowDetail)
+                .foregroundStyle(Color.ink2)
+        }
+        .frame(width: 112)
+        .contentShape(Rectangle())
+        .onHover { over in withAnimation(Motion.hover) { hovering = over } }
+        .contextMenu { Button("Delete Folder", action: delete) }
+        .accessibilityIdentifier("own-folder")
+    }
+
+    private var count: String {
+        switch folder.apps.count {
+        case 0: "Empty"
+        case 1: "1 app"
+        case let n: "\(n) apps"
+        }
+    }
+}
+
+/// The card after your folders that makes another.
+private struct NewFolderCard: View {
+    let add: () -> Void
+    @State private var hovering = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private let tile: CGFloat = 64
+
+    var body: some View {
+        Button(action: add) {
+            VStack(spacing: 6) {
+                RoundedRectangle(cornerRadius: tile * 186 / 1024, style: .continuous)
+                    .strokeBorder(Color.ink3, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
+                    .frame(width: tile, height: tile)
+                    .overlay {
+                        Image(systemName: "plus")
+                            .font(.welcomeAddGlyph)
+                            .foregroundStyle(Color.ink2)
+                    }
+                    .padding(4)
+                    .scaleEffect(hovering && !reduceMotion ? 1.04 : 1)
+                Text("New Folder")
+                    .font(.welcomeRowTitle)
+                    .padding(.vertical, 4)
+            }
+            .frame(width: 112)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.press)
+        .onHover { over in withAnimation(Motion.hover) { hovering = over } }
+        .accessibilityIdentifier("own-new-folder")
+    }
+}
+
+/// An app in your Dock, to click into the folder you're filling. In it, it carries a tick; in
+/// another of your folders, it fades and says which.
+private struct DockAppCell: View {
+    let app: DockApp
+    /// The folder it's in, if any.
+    let inFolder: String?
+    /// Whether that's the folder being filled.
+    let inFilling: Bool
+    let toggle: () -> Void
+    @State private var hovering = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Button(action: toggle) {
+            VStack(spacing: 4) {
+                AppIcon(url: app.url, pixels: 128)
+                    .frame(width: 44, height: 44)
+                    .overlay(alignment: .topTrailing) {
+                        if inFilling {
+                            Image(systemName: "checkmark.circle.fill")
+                                .font(.title3)
+                                .symbolRenderingMode(.palette)
+                                .foregroundStyle(Color.white, Color.accentColor)
+                                .background(Circle().fill(Color.welcomePage).padding(1))
+                                .offset(x: 6, y: -6)
+                                .transition(.scale.combined(with: .opacity))
+                        }
+                    }
+                    .scaleEffect(hovering && !reduceMotion ? 1.08 : 1)
+                Text(app.name)
+                    .font(.welcomeAppName)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+            }
+            .frame(width: 68)
+            .opacity(inFolder != nil && !inFilling ? 0.35 : 1)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.press)
+        .onHover { over in withAnimation(Motion.hover) { hovering = over } }
+        .help(inFolder.map { "In \($0)" } ?? app.name)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(app.name)
+        .accessibilityValue(inFolder.map { "In \($0)" } ?? "Not in a folder")
+        .accessibilityAddTraits(inFilling ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAction(.default, toggle)   // one element in place of the button's own
+        .accessibilityIdentifier("own-app-\(app.name)")
     }
 }
 

@@ -975,6 +975,8 @@ final class Store {
         pendingApply?.cancel()
         applySoon = false
         guard hasChanges || !quietly else { return }
+        // The last Apply's icons may still be going onto disk: this one starts after them.
+        IconWriter.queue.sync {}
         errorMessage = nil   // a new try: what went wrong before no longer stands
         normalizeNames()
         // Build on the Dock as it is right now. The same read is the backup, if one is needed.
@@ -1007,10 +1009,12 @@ final class Store {
             // even when nothing else about the Dock changed (a switch to dark, say).
             var redrawnInDock = false
             var made: [FolderDisk.Entry] = []
+            // Drawn here (about 1 ms each); written to disk after, off the main thread.
+            var icons: [(name: String, image: NSImage?)] = []
             for folder in folders {
                 made += try FolderDisk.sync(folder)
                 if redrawAll || iconChanged(folder) || !FolderDisk.hasIcon(folder.name) {
-                    FolderDisk.setIcon(FolderIcon.image(apps: folder.appURLs, look: folder.look), name: folder.name)
+                    icons.append((folder.name, FolderIcon.image(apps: folder.appURLs, look: folder.look)))
                     if folder.inDock && !folder.asStack { redrawnInDock = true }
                 }
             }
@@ -1029,7 +1033,7 @@ final class Store {
                 }
                 try FolderDisk.writeMeta(kept)
             }
-            if touchesDock && !DockPrefs.write(plan.dock) {
+            if touchesDock && !DockPrefs.write(plan.dock, over: read) {
                 // The Dock is as it was, so what's remembered goes back to how it was too.
                 try? FolderDisk.writeMeta(meta)
                 FolderDisk.writeOrder(home)
@@ -1041,7 +1045,14 @@ final class Store {
                 guard let name = old.savedName else { continue }
                 do { try FolderDisk.trash(name) } catch { notTrashed = notTrashed ?? error }
             }
-            if touchesDock || redrawnInDock { DockPrefs.restartDock() }
+            // Setting a folder's icon takes 50 to 80 ms, so the icons and the Dock restart that
+            // shows them go on together, off the main thread: the window doesn't stop for them.
+            // The Dock's settings are already written, so what's read next is the new Dock.
+            let restart = touchesDock || redrawnInDock
+            IconWriter.queue.async {
+                for icon in icons { FolderDisk.setIcon(icon.image, name: icon.name) }
+                if restart { DockPrefs.restartDock() }
+            }
             load(keepingUndo: true)
             updateOpeners(made: made)
             if let notTrashed { errorMessage = notTrashed.localizedDescription }
@@ -1052,14 +1063,14 @@ final class Store {
         }
     }
 
-    /// Gives each app in your folders its icon: new openers (`made`), links left from before
-    /// openers (swapped for openers here), and every opener after a switch between light and
+    /// Gives each app in your folders its icon: new shortcuts (`made`), outdated ones (swapped
+    /// for shortcuts here: links, old openers, a moved app's), and every one after a switch between light and
     /// dark. Folders change on disk only; the Dock shows them as they are, with no restart.
     func updateOpeners(made: [FolderDisk.Entry] = []) {
         let dark = Appearance.isDark, redrawAll = Prefs.openersDark != dark
         var icons = made
         for folder in saved {
-            guard let name = folder.savedName, FolderDisk.hasLinks(name) else { continue }
+            guard let name = folder.savedName, FolderDisk.hasOutdated(name) else { continue }
             if let swapped = try? FolderDisk.sync(folder) { icons += swapped }
         }
         if redrawAll { icons = saved.compactMap(\.savedName).flatMap(FolderDisk.openers(in:)) }

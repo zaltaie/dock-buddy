@@ -21,6 +21,7 @@ Buttons and menu items use title case; settings rows and footers use sentence ca
 | Suggestions | Smart Folders, Recommendations | Groups of apps by kind (Web, Social, Developer Tools…): the ones in your Dock, plus apps you use that aren’t |
 | you use | recent, frequent, popular | In a suggestion’s line (“2 in your Dock, 3 you use”): apps you opened in the last month that aren’t in your Dock |
 | Tidy Up Dock | Auto-Organize | Make a folder from every suggestion at once (Folder menu, and Make All when you have no folders) |
+| Suggested, Build Your Own | Automatic, Custom, Manual, Do It Myself | The two choices on the welcome's folders page: folders sorted by kind for you, or folders you make yourself by clicking apps from your Dock |
 | Keep most-used apps in the Dock | Keep Favorites, Pinned, Smart, Auto | The switch on the welcome's folders page. On, as it starts: your 6 most-used apps stay in the Dock and the rest go into folders by kind. Off: every app goes by kind. Both use only the apps already in your Dock |
 | icons (in your Dock) | items, tiles, slots, apps (for the count) | The welcome's count: apps and folders on the apps side of your Dock, before and after (“Your Dock has 30 icons”, “9 icons in your Dock, down from 30”) |
 | Undo any time | Revert, Roll back | The welcome's promise and the done page's tip: File > Restore Previous Dock |

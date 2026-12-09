@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import Testing
 @testable import DockBuddy
 
@@ -186,33 +186,59 @@ struct PlanTests {
         #expect(try FileManager.default.contentsOfDirectory(atPath: base.path) == ["sync test"])
     }
 
-    /// A folder's apps are openers, not links: macOS draws an arrow on every link in a Dock folder.
-    @Test func openersStandForTheirApps() throws {
+    /// A folder's apps are shortcuts macOS opens itself, without Dock Buddy, and not links:
+    /// macOS draws an arrow on every link in a Dock folder.
+    @Test func shortcutsOpenTheirAppsWithoutDockBuddy() throws {
         let dir = FileManager.default.temporaryDirectory.appending(path: "DockBuddyTests-\(UUID().uuidString)", directoryHint: .isDirectory)
         defer { try? FileManager.default.removeItem(at: dir) }
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let notes = URL(fileURLWithPath: "/System/Applications/Notes.app")
         let file = dir.appending(path: AppOpener.fileName("Notes"))
         try AppOpener.write(notes, to: file)
-        #expect(file.lastPathComponent == "Notes")   // no extension for the Dock to show
+        #expect(FileManager.default.displayName(atPath: file.path) == "Notes")   // the extension is hidden
         #expect(AppOpener.app(of: file) == notes)
+        // What macOS opens when it's clicked: the app itself.
+        #expect(NSWorkspace.shared.urlForApplication(toOpen: file)?.standardizedFileURL.path == notes.path)
         let values = try file.resourceValues(forKeys: [.isSymbolicLinkKey, .isAliasFileKey])
         #expect(values.isSymbolicLink == false && values.isAliasFile == false)
 
-        // A dot in a name would read as an extension, so those get a hidden one of their own.
-        #expect(AppOpener.fileName("Python 3.12") == "Python 3.12.dockbuddyapp")
         let dotted = dir.appending(path: AppOpener.fileName("Notes 2.0"))
         try AppOpener.write(notes, to: dotted)
         #expect(FolderDisk.entries(in: dir).map(\.label).sorted() == ["Notes", "Notes 2.0"])
-        #expect(try dotted.resourceValues(forKeys: [.hasHiddenExtensionKey]).hasHiddenExtension == true)
+        #expect(FolderDisk.entries(in: dir).allSatisfy { $0.kind == .opener })
 
-        // Any other file isn't an opener, even with JSON in it.
+        // Any other file isn't a shortcut, and a shortcut only ever stands for an app.
         let other = dir.appending(path: "Other")
         try Data(#"{"app":"/System/Applications/Notes.app"}"#.utf8).write(to: other)
         #expect(AppOpener.app(of: other) == nil)
+        let notAnApp = dir.appending(path: "Etc.fileloc")
+        try Data(#"<?xml version="1.0"?><plist version="1.0"><dict><key>URL</key><string>file:///etc/</string></dict></plist>"#.utf8).write(to: notAnApp)
+        #expect(AppOpener.app(of: notAnApp) == nil)
     }
 
-    /// Folders written before openers hold links. A sync swaps them, and never touches the app.
+    /// Dock Buddy 1.2's openers opened through Dock Buddy. A sync swaps them for shortcuts.
+    @Test func syncSwapsOldOpenersForShortcuts() throws {
+        let base = FileManager.default.temporaryDirectory.appending(path: "DockBuddyTests-\(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: base) }
+        let name = "Old Openers"
+        let dir = base.appending(path: name, directoryHint: .isDirectory)
+        let maps = URL(fileURLWithPath: "/System/Applications/Maps.app")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let old = dir.appending(path: "Maps")
+        try Data(#"{"app":"/System/Applications/Maps.app","id":"com.apple.Maps"}"#.utf8).write(to: old)
+        try FileManager.default.setAttributes([.hfsTypeCode: NSNumber(value: AppOpener.oldTypeCode)], ofItemAtPath: old.path)
+        #expect(AppOpener.isOld(old))
+        #expect(FolderDisk.entries(in: dir).map(\.kind) == [.outdated])
+
+        let folder = DockFolder(id: UUID(), name: name, savedName: name, apps: [AppItem(url: maps, label: "Maps")])
+        let made = try FolderDisk.sync(folder, in: base)
+        #expect(made.map(\.label) == ["Maps"])
+        #expect(FolderDisk.entries(in: dir).map(\.kind) == [.opener])
+        #expect(!FileManager.default.fileExists(atPath: old.path))
+        #expect(try FolderDisk.sync(folder, in: base).isEmpty, "nothing left to swap")
+    }
+
+    /// Folders written before shortcuts hold links. A sync swaps them, and never touches the app.
     @Test func syncSwapsLinksForOpeners() throws {
         let base = FileManager.default.temporaryDirectory.appending(path: "DockBuddyTests-\(UUID().uuidString)", directoryHint: .isDirectory)
         defer { try? FileManager.default.removeItem(at: base) }
@@ -221,7 +247,7 @@ struct PlanTests {
         let maps = URL(fileURLWithPath: "/System/Applications/Maps.app")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         try FileManager.default.createSymbolicLink(at: dir.appending(path: "Maps"), withDestinationURL: maps)
-        #expect(FolderDisk.entries(in: dir).map(\.kind) == [.link])
+        #expect(FolderDisk.entries(in: dir).map(\.kind) == [.outdated])
 
         let folder = DockFolder(id: UUID(), name: name, savedName: name, apps: [AppItem(url: maps, label: "Maps")])
         let made = try FolderDisk.sync(folder, in: base)

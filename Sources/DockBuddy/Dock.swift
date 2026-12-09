@@ -136,10 +136,12 @@ enum DockPrefs {
         return [dock, modified(root) ?? .distantPast] + folders.compactMap(modified).sorted()
     }
 
-    /// The helper takes the Dock's settings whole, so this starts from all of them as they are now.
-    /// False when the Dock's settings couldn't be read or written: the Dock is as it was.
-    static func write(_ state: DockState) -> Bool {
-        guard var all = DockHelper.dock() else { return false }
+    /// The helper takes the Dock's settings whole, so this starts from all of them as they are now:
+    /// `current`, as the helper just read them, or a new read. False when the Dock's settings
+    /// couldn't be read or written: the Dock is as it was.
+    static func write(_ state: DockState, over current: Data? = nil) -> Bool {
+        let given = current.flatMap { try? PropertyListSerialization.propertyList(from: $0, format: nil) as? [String: Any] }
+        guard var all = given ?? DockHelper.dock() else { return false }
         all["persistent-apps"] = state.apps
         all["persistent-others"] = state.others
         guard let data = try? PropertyListSerialization.data(fromPropertyList: all, format: .xml, options: 0) else { return false }
@@ -177,7 +179,7 @@ enum DockPrefs {
     static func saved(in backup: URL) -> DockState? { state(of: try? Data(contentsOf: backup)) }
 }
 
-/// Folders live in ~/Dock Folders, one real folder each, holding an opener for each app (`AppOpener`).
+/// Folders live in ~/Dock Folders, one real folder each, holding a shortcut for each app (`AppOpener`).
 /// The app was renamed Dock Buddy; this folder and the backups keep the old name, so Dock tiles and backups made before still work.
 enum FolderDisk {
     /// Your home folder; the app's own container in the Mac App Store edition; the test folder in test mode.
@@ -203,8 +205,10 @@ enum FolderDisk {
     }
 
     struct Entry {
-        /// An app kept in the folder itself, a link (symlink or alias, from before openers) or an opener.
-        enum Kind { case app, link, opener }
+        /// An app kept in the folder itself, a shortcut (`AppOpener`), or one that's outdated and
+        /// is swapped for a shortcut on the next sync: a symlink or alias (from before shortcuts), a
+        /// Dock Buddy opener from 1.2 or before, or a shortcut to where its app used to be.
+        enum Kind { case app, outdated, opener }
         var url: URL; var target: URL; var kind: Kind; var label: String
     }
 
@@ -235,11 +239,11 @@ enum FolderDisk {
             var target = item, kind = Entry.Kind.app
             var label = item.lastPathComponent
             if values?.isSymbolicLink == true {
-                target = item.resolvingSymlinksInPath(); kind = .link
+                target = item.resolvingSymlinksInPath(); kind = .outdated
             } else if values?.isAliasFile == true, let resolved = try? URL(resolvingAliasFileAt: item, options: [.withoutUI, .withoutMounting]) {
-                target = resolved; kind = .link
-            } else if values?.isRegularFile == true, let app = AppOpener.app(of: item) {
-                target = app; kind = .opener; label = AppOpener.label(item)
+                target = resolved; kind = .outdated
+            } else if values?.isRegularFile == true, let shortcut = AppOpener.resolve(item) {
+                target = shortcut.app; kind = shortcut.current ? .opener : .outdated; label = AppOpener.label(item)
             }
             guard target.pathExtension == "app" else { return nil }
             if label.hasSuffix(".app") { label.removeLast(4) }
@@ -247,8 +251,9 @@ enum FolderDisk {
         }
     }
 
-    /// Makes the folder on disk match: renames it, adds and removes openers, and swaps links
-    /// left from before openers for openers. Returns the openers it wrote, which need icons.
+    /// Makes the folder on disk match: renames it, adds and removes shortcuts, and swaps outdated
+    /// ones (links, old openers, shortcuts to a moved app) for new. Returns the shortcuts it
+    /// wrote, which need icons.
     /// `base` is the Dock Folders folder; tests pass a temporary one.
     @discardableResult
     static func sync(_ folder: DockFolder, in base: URL = root) throws -> [Entry] {
@@ -271,7 +276,7 @@ enum FolderDisk {
         var done = Set<String>()
         for entry in entries(in: dir) {
             let key = AppKey.of(entry.target)
-            if entry.kind != .link, let app = wanted[key], !done.contains(key), app.label == entry.label || entry.kind == .app {
+            if entry.kind != .outdated, let app = wanted[key], !done.contains(key), app.label == entry.label || entry.kind == .app {
                 done.insert(key)
                 continue
             }
@@ -293,9 +298,9 @@ enum FolderDisk {
         entries(in: url(name)).filter { $0.kind == .opener }
     }
 
-    /// True when the folder still holds links from before openers.
-    static func hasLinks(_ name: String) -> Bool {
-        entries(in: url(name)).contains { $0.kind == .link }
+    /// True when the folder holds outdated shortcuts (`Entry.Kind.outdated`).
+    static func hasOutdated(_ name: String) -> Bool {
+        entries(in: url(name)).contains { $0.kind == .outdated }
     }
 
     /// Writes the folder's icon, then moves the folder's modified date on, so Finder and other

@@ -386,10 +386,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         store.menuBarFolders.isEmpty && opening == 0 && !startedToOpenApps
     }
 
-    /// An app clicked in a Dock folder (`AppOpener`): open it. When that's what started Dock
+    /// An old opener clicked in a Dock folder (`AppOpener`, 1.2 and before; shortcuts open
+    /// without Dock Buddy, and old openers are swapped for them at launch): open it. When that's what started Dock
     /// Buddy, its window closes before it's drawn: SwiftUI has shown it by now.
     func application(_ application: NSApplication, open urls: [URL]) {
-        for file in urls where AppOpener.isOpener(file) {
+        for file in urls where AppOpener.isOld(file) {
             opening += 1
             AppOpener.open(file) { [weak self] in
                 guard let self else { return }

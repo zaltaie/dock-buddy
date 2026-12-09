@@ -61,7 +61,11 @@ extension Font {
     static let welcomeBubble = Font.system(size: 15, weight: .semibold)
     static let welcomeRowTitle = Font.system(size: 15, weight: .semibold)
     static let welcomeRowDetail = Font.system(size: 13)
+    /// An app's name under its icon, as Launchpad and Finder's icon view show it.
+    static let welcomeAppName = Font.system(size: 12)
     static let welcomeIcon = Font.system(size: 18, weight: .semibold)
+    /// The plus on the card that makes a new folder.
+    static let welcomeAddGlyph = Font.system(size: 28, weight: .semibold)
 }
 
 /// How the welcome moves: quick and eased out, nothing over half a second, and a plain fade

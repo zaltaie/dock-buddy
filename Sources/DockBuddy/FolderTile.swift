@@ -301,7 +301,11 @@ final class IconCache {
     /// The look the kept icons were drawn in.
     @ObservationIgnored private var drawnDark = Appearance.isDark
     /// Counts icons as they arrive. A view that was handed an empty image read it, so it draws again.
+    /// Bumped once for all the icons that land in one turn of the main thread, not once each:
+    /// each bump redraws every view still waiting, so a window filling with 40 icons redrew
+    /// hundreds of times.
     private var arrived = 0
+    @ObservationIgnored private var arrivalPending = false
     /// Counts switches between light and dark, which every icon follows.
     private var switched = 0
     private static let empty = NSImage(size: NSSize(width: 1, height: 1))
@@ -358,7 +362,14 @@ final class IconCache {
         drawing.remove(key)
         guard images[key] == nil else { return }
         images[key] = image
-        arrived += 1
+        guard !arrivalPending else { return }
+        arrivalPending = true
+        DispatchQueue.main.async {
+            MainActor.assumeIsolated {
+                self.arrivalPending = false
+                self.arrived += 1
+            }
+        }
     }
 
     private static func key(_ url: URL?, _ pixels: Int, _ dark: Bool) -> String {

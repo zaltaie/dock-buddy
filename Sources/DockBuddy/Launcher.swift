@@ -110,7 +110,7 @@ struct Launcher: View {
                         ForEach(Array(matches.enumerated()), id: \.element.id) { index, match in
                             Button { launch(match.app) } label: {
                                 HStack(spacing: 8) {
-                                    AppIcon(url: match.app.url, pixels: 64)
+                                    AppIcon(url: match.app.url, pixels: 128)   // the size drawn at launch, so results show at once
                                         .frame(width: 24, height: 24)
                                     Text(match.app.label)
                                         .lineLimit(1)
