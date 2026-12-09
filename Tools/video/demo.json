@@ -1,7 +1,49 @@
 {
+  "font": "fonts/inter/Inter-opsz-wght.ttf",
+  "type": {
+    "title": [
+      700,
+      100,
+      -0.045
+    ],
+    "sub": [
+      600,
+      100,
+      -0.025
+    ],
+    "url": [
+      500,
+      100,
+      -0.012
+    ],
+    "caption": [
+      600,
+      100,
+      -0.02
+    ],
+    "numeral": [
+      700,
+      100,
+      0
+    ]
+  },
+  "card": "paper",
+  "wallpaper": "#f5f5f7",
   "output": "work/demo.mp4",
   "segments": [
-    { "type": "clip", "src": "work/a.mov", "in": 1.6, "out": 6.6, "transition": "cut" },
-    { "type": "clip", "src": "work/a.mov", "in": 29.2, "out": 37.3, "speed": 1.25 }
+    {
+      "type": "clip",
+      "src": "work/a.mov",
+      "in": 1.6,
+      "out": 6.6,
+      "transition": "cut"
+    },
+    {
+      "type": "clip",
+      "src": "work/a.mov",
+      "in": 23.6,
+      "out": 31.4,
+      "speed": 1.25
+    }
   ]
 }

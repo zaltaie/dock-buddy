@@ -52,6 +52,10 @@ DEFAULTS = {
     "paper": "#f5f5f7",
     "wallpaper": "#ff6a21",             # the footage's desktop colour (the band under a zoomed caption)
     "font": "fonts/Archivo-wdth-wght.ttf",
+    # weight, width, tracking (in ems) for each kind of line. A font without a width axis ignores width.
+    "type": {"title": [900, 62, -0.03], "sub": [800, 72, -0.02], "url": [600, 80, -0.005],
+             "caption": [800, 75, -0.015], "numeral": [900, 75, 0.0]},
+    "card": "orange",                   # what a card sits on unless it says "bg": orange or paper
     "icon": "assets/icon.png",
     "transition": {"type": "dissolve", "dur": 0.25},
     "caption": {"x": 370, "baseline": 1008, "size": 52, "at": 0.2},
@@ -419,19 +423,30 @@ class Type:
             raise ComposeError("font not found: %s" % self.path)
         try:
             self.kern = Kerning(self.path)
-            self.axis_tags = [a[0] for a in self.kern.axes]
+            self.axes = list(self.kern.axes)
         except Exception as exc:                        # an unusual font: go on without kerning
             print("  note: no kerning read from the font (%s)" % exc)
-            self.kern, self.axis_tags = None, []
+            self.kern, self.axes = None, []
         self._fonts = {}
+
+    def axis_values(self, wght, wdth):
+        """A value for each of the font's axes: the weight and width asked for where it has
+        them, its largest optical size (this is display type), its default for any other."""
+        want, out = {"wght": wght, "wdth": wdth}, {}
+        for tag, mn, df, mx in self.axes:
+            out[tag] = min(max(float(want.get(tag, mx if tag == "opsz" else df)), mn), mx)
+        return out
 
     def font(self, px, wght, wdth):
         key = (px, wght, wdth)
         if key not in self._fonts:
             f = ImageFont.truetype(self.path, px)
             try:
-                tags = self.axis_tags or ["wght", "wdth"]
-                f.set_variation_by_axes([{"wght": wght, "wdth": wdth}.get(t, 0) for t in tags])
+                if self.axes:
+                    values = self.axis_values(wght, wdth)
+                    f.set_variation_by_axes([values[a[0]] for a in self.axes])
+                else:
+                    f.set_variation_by_axes([wght, wdth])
             except Exception:
                 pass                                   # a static font: use it as it is
             self._fonts[key] = f
@@ -444,7 +459,7 @@ class Type:
         ss = 4 if size < 90 else 3 if size < 220 else 2
         px = int(round(size * ss))
         f = self.font(px, wght, wdth)
-        coords = self.kern.coords({"wght": wght, "wdth": wdth}) if self.kern else None
+        coords = self.kern.coords(self.axis_values(wght, wdth)) if self.kern else None
         unit = px / float(self.kern.upm) if self.kern else 0.0
         cell = max(f.getlength(c) for c in "0123456789") if tabular else 0.0
 
@@ -512,7 +527,7 @@ class Job:
         self.base = self.timeline_path.parent
         cfg = dict(DEFAULTS)
         for k, v in data.items():
-            if k in ("transition", "caption") and isinstance(v, dict):
+            if k in ("transition", "caption", "type") and isinstance(v, dict):
                 cfg[k] = dict(DEFAULTS[k], **v)
             elif k != "segments":
                 cfg[k] = v
@@ -623,7 +638,7 @@ def finish(proc, what):
 # --------------------------------------------------------------------------------------------
 
 def card_colors(job, seg):
-    bg = seg.get("bg", "orange")
+    bg = seg.get("bg", job.cfg["card"])
     if bg not in ("orange", "paper"):
         raise ComposeError("card bg %r (orange or paper)" % bg)
     return (job.orange if bg == "orange" else job.paper), job.ink
@@ -646,7 +661,7 @@ def poster_frames(job, seg, n):
     counting = bool(count) and "{n}" in title
     if count and not counting:
         raise ComposeError("poster: 'count' needs {n} in the title, for example \"30 \u2192 {n}\"")
-    wght, wdth, track = 900, 62, -0.03
+    wght, wdth, track = job.cfg["type"]["title"]
 
     if counting:
         a, b = int(count["from"]), int(count["to"])
@@ -658,7 +673,7 @@ def poster_frames(job, seg, n):
         widest = title
     size = fit_size(job, widest, seg.get("size", 600), wght, wdth, track, counting)
     sub_size = float(seg.get("sub_size", 88))
-    sub_ink = job.type.line(sub, sub_size, 800, 72, -0.02) if sub else None
+    sub_ink = job.type.line(sub, sub_size, *job.cfg["type"]["sub"]) if sub else None
 
     # From the bottom margin up: the small line, a gap, the huge line.
     sub_base = H - M
@@ -692,10 +707,11 @@ def end_frames(job, seg, n):
     line = str(seg.get("line", ""))
     url = str(seg.get("url", ""))
 
-    size = fit_size(job, title, seg.get("size", 330), 900, 62, -0.03)
-    title_ink = job.type.line(title, size, 900, 62, -0.03)
-    line_ink = job.type.line(line, float(seg.get("line_size", 64)), 800, 72, -0.02) if line else None
-    url_ink = job.type.line(url, float(seg.get("url_size", 44)), 600, 80, -0.005) if url else None
+    kinds = job.cfg["type"]
+    size = fit_size(job, title, seg.get("size", 330), *kinds["title"])
+    title_ink = job.type.line(title, size, *kinds["title"])
+    line_ink = job.type.line(line, float(seg.get("line_size", 64)), *kinds["sub"]) if line else None
+    url_ink = job.type.line(url, float(seg.get("url_size", 44)), *kinds["url"]) if url else None
 
     icon = None
     icon_path = seg.get("icon", job.cfg.get("icon"))
@@ -786,14 +802,14 @@ def caption_png(job, seg, path):
         if "caption_" + k in seg:
             cap[k] = seg["caption_" + k]
     size, x0, base = float(cap["size"]), int(cap["x"]), int(cap["baseline"])
-    text_ink = job.type.line(str(seg["caption"]), size, 800, 75, -0.015)
+    text_ink = job.type.line(str(seg["caption"]), size, *job.cfg["type"]["caption"])
     step = seg.get("step")
     pad = 4
     cap_h = text_ink.cap
     if step is not None:
         d = even(cap_h * 1.5)
         gap = int(round(size * 0.34))
-        num = job.type.line(str(step), size * 0.62, 900, 75, 0.0)
+        num = job.type.line(str(step), size * 0.62, *job.cfg["type"]["numeral"])
     else:
         d = gap = 0
         num = None
@@ -992,6 +1008,7 @@ def render_footage(job, i, seg, out_path):
     if has_caption:
         cap_path = job.use(job.work / ("cap-%s.png" % job.key("cap", seg.get("caption"), seg.get("step"),
                                                     cap_cfg, job.cfg["ink"], job.cfg["wallpaper"],
+                                                    job.cfg["font"], job.cfg["type"],
                                                     {k: v for k, v in seg.items() if k.startswith("caption_")})))
         cx, cy, _, _ = caption_png(job, seg, cap_path)
         # with a band, the caption arrives with the zoom; otherwise just after the way in

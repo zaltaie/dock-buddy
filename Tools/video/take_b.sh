@@ -2,6 +2,7 @@
 # Take B: the main window. A folder's look changes, and the Dock preview follows.
 source "$(dirname "$0")/lib.sh"
 OUT=$T/work/b.mov; LOG=$T/work/b.marks; : > "$LOG"
+defaults write local.dockbuddy.test onboarded -bool true   # straight to the main window
 python3 "$REPO/Tools/store-screenshots/seed.py" tidy "$V/tidy" >/dev/null
 launch tidy light
 "$T/work/ui" tree "$PID" | grep -i "look-\|AXRadioButton\|AXStaticText \[\"=.* apps\"\]" | cut -c1-110 > "$T/work/b.tree"

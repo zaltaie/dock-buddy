@@ -17,7 +17,7 @@ From a private project to a public Mac app. Tick each box in order; the later on
 - [ ] **Try the download on another Mac**, or in a new user account on this one (System Settings → Users & Groups). Download from the website, open the DMG, drag to Applications, open, Continue, Apply. A first-time user's experience is the launch.
 - [x] **License** (December 8, 2026): GPL-3.0, in `LICENSE`, named in the README and on the website.
 - [ ] **Set the repo's social preview**: GitHub → the repo → Settings → Social preview → upload `docs/og.png`. Links to the repo then show the picture.
-- [x] **A screen recording** (December 8, 2026): a 35-second cut for Reddit and a setup video on the release page (`Dock-Buddy-Setup.mp4`), with a short loop at the top of the README. Recorded in test mode, so they show Apple's apps, not yours.
+- [x] **A screen recording** (December 8, 2026): a 35-second cut for Reddit and a 47-second setup video on the release page (`Dock-Buddy-Setup.mp4`), with a short loop at the top of the README. Near-white, light mode, in Inter. Recorded in test mode, so they show Apple's apps, not yours.
 
 ## 3. Mac App Store (in progress in another session)
 

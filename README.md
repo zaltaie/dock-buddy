@@ -8,7 +8,7 @@
 
 Free and open source. macOS 26 or later, Apple silicon and Intel. Notarized by Apple. Collects no data.
 
-![A Dock of 30 apps becomes 9 icons: Dock Buddy sorts the apps into folders by kind, then you pick a look and click Apply](Documentation/media/demo.gif)
+![A Dock of 30 apps becomes 15 icons: Dock Buddy sorts the apps into folders by kind and leaves the most-used out, then you pick a look and click Apply](Documentation/media/demo.gif)
 
 ## What you get
 
@@ -27,6 +27,8 @@ Free and open source. macOS 26 or later, Apple silicon and Intel. Notarized by A
    <img src="Documentation/DMG-window.png" width="480" alt="The Dock Buddy disk's window: drag Dock Buddy to Applications">
 
 3. Open Dock Buddy, choose your folders, and click **Apply**.
+
+Prefer to watch? [The setup video](https://github.com/zaltaie/dock-buddy/releases/download/v1.2/Dock-Buddy-Setup.mp4) is 47 seconds.
 
 ## Make it yours
 

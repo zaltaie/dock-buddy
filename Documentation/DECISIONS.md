@@ -285,7 +285,7 @@ The owner: "make the background more white, and lightmode, imporve onboarding to
 - **The welcome page is white in light mode** (`Color.welcomePage`, #FFFFFF; it was #F5F5F7). A Mac in dark mode still gets the dark page. The main window keeps its tint from the folder's look.
 - **One weight of type:** the big count is bold, as the titles are (it was heavy), and its digits sit at their natural widths so "15" doesn't read as "1 5".
 - **The switch is in sentence case,** as a settings row is; buttons stay in title case (`WORDS.md`).
-- **Videos:** a near-white backdrop (#F5F5F7), light windows and Inter for the captions (SF is licensed for Apple platforms' interfaces, not marketing). Orange stays as the accent.
+- **Videos:** a near-white backdrop (#F5F5F7), light windows and Inter for the captions (SF is licensed for Apple platforms' interfaces, not marketing). Orange stays as the accent. The install window and the menu bar panel are pictures on rounded cards (`Tools/video/stills.py`): the first without Finder's dark frame, the second with every menu bar icon but Buddy's painted out, since they were the owner's. The poster reads 30 → 15, the count with favorites kept.
 - **License: GPL-3.0** (`LICENSE`). Anyone may read, change and share Dock Buddy, and changed versions stay open. The owner holds the copyright and may still ship a Mac App Store edition. Code from other people comes in under the GPL only, which Apple's store terms don't fit, so a contribution needs its author's permission before it goes into the store edition.
 - **Version 1.2 (3).**
 - Checked in the test copy, through accessibility, light and dark: 30 icons to 15 with the switch on, 9 with it off; a folder left out stays out; Apply; Done opens the main window.

@@ -47,7 +47,7 @@ Times are seconds. Sizes and positions are output pixels (1920x1080) unless they
 "source px". The video's length is the sum of the segments' lengths: a transition happens
 inside the first 0.25 s of the segment it leads into.
 
-1. poster    one orange card, one huge line, a small line under it, bottom left
+1. poster    one card, one huge line, a small line under it, bottom left
    { "type": "poster", "dur": 2.6,
      "title": "30 → {n}",
      "count": { "from": 30, "to": 9, "dur": 1.2, "delay": 0.3 },
@@ -58,7 +58,7 @@ inside the first 0.25 s of the segment it leads into.
                Leave "count" out and write the title in full ("30 → 9") for a still card.
    sub         optional small line
    size        largest size for the title (default 600)     sub_size   default 88
-   bg          "orange" (default) or "paper". The type is ink on both.
+   bg          "orange" or "paper" (default: the timeline's "card"). The type is ink on both.
 
 2. clip      a section of a screen recording
    { "type": "clip", "src": "work/a.mov", "in": 0, "out": 6,
@@ -97,7 +97,7 @@ inside the first 0.25 s of the segment it leads into.
 
    icon        a PNG (default assets/icon.png)        icon_size   default 200
    size, line_size, url_size      defaults 330, 64, 44
-   bg          "orange" (default) or "paper"
+   bg          "orange" or "paper" (default: the timeline's "card")
 
 Settings for the whole timeline (top level, all optional; these are the defaults)
    "transition": { "type": "dissolve", "dur": 0.25 }
@@ -110,6 +110,14 @@ Settings for the whole timeline (top level, all optional; these are the defaults
                                  under a zoomed caption and the step numeral
    "crf": 16
    "font": "fonts/Archivo-wdth-wght.ttf", "icon": "assets/icon.png"
+   "card": "orange"              what cards sit on: "orange" or "paper"
+   "type": { "title": [900, 62, -0.03], "sub": [800, 72, -0.02], "url": [600, 80, -0.005],
+             "caption": [800, 75, -0.015], "numeral": [900, 75, 0] }
+                                 weight, width and tracking (in ems) for each kind of line.
+                                 Name only the kinds you change.
+
+   The three timelines here set "font" to Inter, "card" to "paper", "wallpaper" to "#f5f5f7"
+   and lighter weights, for near-white cards in one sans.
 
 
 GOOD TO KNOW
@@ -122,5 +130,6 @@ GOOD TO KNOW
 - Untagged recordings are read as BT.709 limited range, which is what the Mac writes.
 - Rendered segments are kept in work/<timeline name>/ and reused while their settings, their
   source file and compose.py stay the same. Files the last run didn't use are removed.
-- The type is Archivo (SIL Open Font License), the variable font from google/fonts, in
-  fonts/. Kerning is read from the font; Pillow alone applies none.
+- Any variable font works: it gets the weight and width asked for where it has those axes,
+  its largest optical size, and its default on every other axis. Kerning is read from the
+  font; Pillow alone applies none. Archivo and Inter are both under the SIL Open Font License.
