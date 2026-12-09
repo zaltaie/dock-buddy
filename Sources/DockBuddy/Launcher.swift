@@ -142,12 +142,10 @@ struct Launcher: View {
         scrolling(height: gridHeight(folders.count)) {
             LazyVGrid(columns: columns, spacing: 0) {
                 ForEach(folders) { folder in
-                    Button { open = folder.id } label: {
-                        cell(folder.name) { FolderFace(folder: folder, size: size.icon) }
-                    }
-                    .buttonStyle(CellStyle())
-                    .dropDestination(for: URL.self) { urls, _ in store.add(urls, to: folder.id) }
-                    .accessibilityIdentifier("launcher-folder-\(folder.name)")
+                    tile(folder.name) { open = folder.id } icon: { FolderFace(folder: folder, size: size.icon) }
+                        .accessibilityValue(folder.apps.isEmpty ? "No apps yet" : appCount(folder.apps.count))
+                        .dropDestination(for: URL.self) { urls, _ in store.add(urls, to: folder.id) }
+                        .accessibilityIdentifier("launcher-folder-\(folder.name)")
                 }
             }
             .padding(8)
@@ -187,13 +185,10 @@ struct Launcher: View {
                             ForEach(pages.indices, id: \.self) { index in
                                 LazyVGrid(columns: Array(repeating: GridItem(.fixed(size.cell), spacing: 0), count: 3), spacing: 0) {
                                     ForEach(pages[index]) { app in
-                                        Button { launch(app) } label: {
-                                            cell(app.label) { AppIcon(url: app.url) }
-                                        }
-                                        .buttonStyle(CellStyle())
-                                        .contextMenu {
-                                            Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([app.url]) }
-                                        }
+                                        tile(app.label) { launch(app) } icon: { AppIcon(url: app.url) }
+                                            .contextMenu {
+                                                Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([app.url]) }
+                                            }
                                     }
                                 }
                                 .frame(width: 3 * size.cell, height: 3 * size.row, alignment: .top)
@@ -246,6 +241,17 @@ struct Launcher: View {
             if (0..<count).contains(next) { page = next }
         }
         .accessibilityIdentifier("launcher-pages")
+    }
+
+    /// A folder or an app you click. VoiceOver gets one button that says its name once: left
+    /// to itself it read the name, then the name's tooltip, which is the name again.
+    private func tile(_ name: String, action: @escaping () -> Void, @ViewBuilder icon: () -> some View) -> some View {
+        Button(action: action) { cell(name, icon: icon) }
+            .buttonStyle(CellStyle())
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(name)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction(.default, action)
     }
 
     private func cell(_ label: String, @ViewBuilder icon: () -> some View) -> some View {
@@ -312,8 +318,16 @@ struct Launcher: View {
         .padding(.vertical, 8)
     }
 
+    /// Opens the app and closes the panel. An app that was deleted or moved gets the alert a
+    /// click in a Dock folder gets, not a panel that closes and nothing after it.
     private func launch(_ app: AppItem) {
-        NSWorkspace.shared.openApplication(at: app.url, configuration: NSWorkspace.OpenConfiguration())
+        let url = app.url
+        NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration()) { _, error in
+            guard error != nil else { return }
+            DispatchQueue.main.async {   // AppKit calls back on a queue of its own
+                MainActor.assumeIsolated { AppOpener.cantOpen(url) }
+            }
+        }
         dismiss()
     }
 }

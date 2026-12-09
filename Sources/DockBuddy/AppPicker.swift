@@ -12,7 +12,12 @@ struct AppPicker: View {
     @Environment(\.dismiss) private var dismiss
     @State private var apps: [Row] = []
     @State private var query = ""
-    @State private var chosen: Set<URL> = []
+    /// The ticked apps by app key, each with the URL it was first ticked under. A Suggested row
+    /// takes its URL from the Dock and the All Apps row for the same app from the Applications
+    /// folders; where they differ (Safari), a tick kept by URL was lost while you searched.
+    @State private var chosen: [String: URL] = [:]
+    /// The row the arrow keys are on. Space ticks it, as in any Mac list of checkboxes.
+    @State private var highlighted: URL?
     @FocusState private var searching: Bool
 
     struct Row: Identifiable, Sendable {
@@ -24,7 +29,7 @@ struct AppPicker: View {
 
     /// Chosen apps that leave another folder to come here.
     private var moving: Int {
-        apps.filter { chosen.contains($0.url) && elsewhere[$0.key] != nil && !existing.contains($0.key) }.count
+        chosen.keys.filter { elsewhere[$0] != nil && !existing.contains($0) }.count
     }
 
     private var shown: [Row] {
@@ -40,8 +45,8 @@ struct AppPicker: View {
     @ViewBuilder private func row(for row: Row) -> some View {
         let added = existing.contains(row.key)
         Toggle(isOn: Binding(
-            get: { added || chosen.contains(row.url) },
-            set: { on in if on { chosen.insert(row.url) } else { chosen.remove(row.url) } })
+            get: { added || chosen[row.key] != nil },
+            set: { on in chosen[row.key] = on ? row.url : nil })
         ) {
             HStack(spacing: 8) {
                 AppIcon(url: row.url, pixels: 48)
@@ -59,28 +64,39 @@ struct AppPicker: View {
         .disabled(added)
     }
 
+    /// Ticks or unticks the highlighted row, so the list works without a pointer: Tab to the
+    /// list, the arrow keys to an app, then Space.
+    private func tickHighlighted(among rows: [Row]) -> KeyPress.Result {
+        guard let row = rows.first(where: { $0.url == highlighted }), !existing.contains(row.key) else { return .ignored }
+        chosen[row.key] = chosen[row.key] == nil ? row.url : nil
+        return .handled
+    }
+
     var body: some View {
+        let offered = suggestedRows   // once a pass: each row reads its app's name from the disk
+        let offeredKeys = Set(offered.map(\.key))
+        let rest = shown.filter { !offeredKeys.contains($0.key) }
         VStack(alignment: .leading, spacing: 12) {
             Text("Add Apps")
                 .font(.headline)
             TextField("Search", text: $query)
                 .textFieldStyle(.roundedBorder)
                 .focused($searching)
-            List {
-                if !suggestedRows.isEmpty {
+            List(selection: $highlighted) {
+                if !offered.isEmpty {
                     Section("Suggested") {
-                        ForEach(suggestedRows) { row(for: $0) }
+                        ForEach(offered) { row(for: $0) }
                     }
                     Section("All Apps") {
-                        let offered = Set(suggestedRows.map(\.key))
-                        ForEach(shown.filter { !offered.contains($0.key) }) { row(for: $0) }
+                        ForEach(rest) { row(for: $0) }
                     }
                 } else {
-                    ForEach(shown) { row(for: $0) }
+                    ForEach(rest) { row(for: $0) }
                 }
             }
             .listStyle(.bordered)
-            .overlay { if apps.isEmpty && suggestedRows.isEmpty { ProgressView() } }
+            .onKeyPress(.space) { tickHighlighted(among: offered + rest) }
+            .overlay { if apps.isEmpty && offered.isEmpty { ProgressView() } }
             HStack {
                 Text(chosen.isEmpty ? " " : moving == 0 ? "\(chosen.count) selected" : "\(chosen.count) selected, \(moving) from other folders")
                     .foregroundStyle(.secondary)
@@ -90,7 +106,7 @@ struct AppPicker: View {
                 Button("Add") {
                     // Everything ticked, including Suggested apps hidden while you search and
                     // ones picked before the full list loaded.
-                    onAdd(chosen.sorted { $0.path < $1.path })
+                    onAdd(chosen.values.sorted { $0.path < $1.path })
                     dismiss()
                 }
                 .keyboardShortcut(.defaultAction)

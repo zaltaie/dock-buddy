@@ -10,6 +10,9 @@ struct ContentView: View {
     /// False while the welcome is up: its last page stays until Done.
     private var onboarded: Bool { welcomed && !store.onboarding }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The toast on screen: an Apply or Restore the window saw happen. `store.moment` can also
+    /// be one made from the menu while the window was closed, which isn't celebrated late.
+    @State private var toast: Moment?
 
     var body: some View {
         @Bindable var store = store
@@ -67,13 +70,19 @@ struct ContentView: View {
         } message: {
             Text(store.errorMessage ?? "")
         }
-        .task(id: store.moment) {
-            guard store.moment != nil else { return }
+        .onChange(of: store.moment) { toast = store.moment }
+        .task(id: toast) {
+            guard toast != nil else { return }
             Feedback.applied.play()
             try? await Task.sleep(for: .seconds(2.8))
-            withAnimation(.snappy) { store.moment = nil }
+            // A second Apply ends this wait early. The toast is the new one's now, and it clears it.
+            guard !Task.isCancelled else { return }
+            withAnimation(.snappy) {
+                toast = nil
+                store.moment = nil
+            }
         }
-        .animation(.snappy, value: store.moment)
+        .animation(.snappy, value: toast)
         .onAppear {
             store.reopenWindow = { openWindow(id: "main") }
             store.undoManager = undoManager
@@ -83,6 +92,8 @@ struct ContentView: View {
         .onDisappear {
             store.windowOpen = false
             store.addingApps = false
+            // A New Folder you never filled would be written to the Dock as an empty folder.
+            store.dropUnfilledFolders(keeping: nil)
         }
         .onChange(of: undoManager) { store.undoManager = undoManager }
     }
@@ -103,8 +114,8 @@ struct ContentView: View {
         }
         .onChange(of: store.selection) { withAnimation(.snappy) { store.dropUnfilledFolders(keeping: store.selection) } }
         .overlay(alignment: .bottom) {
-            if let moment = store.moment {
-                MomentToast(moment: moment)
+            if let toast {
+                MomentToast(moment: toast)
                     .padding(.bottom, 16)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
@@ -578,6 +589,15 @@ struct AppCell: View {
         .contentShape(Rectangle())
         .onHover { over in withAnimation(.snappy(duration: 0.15)) { hovering = over } }
         .draggable(app.url)
+        // One element for VoiceOver: the app's name, said once, with Rename and Remove from Folder
+        // as its actions. The badge above only exists under the pointer, and the name's tooltip
+        // would be read after the name as a hint.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(app.label)
+        .accessibilityAddTraits(.isImage)
+        .accessibilityAction(named: "Rename", onRename)
+        .accessibilityAction(named: "Remove from Folder", onRemove)
+        // After the element, so VoiceOver can open the menu on it.
         .contextMenu {
             Button("Rename…", action: onRename)
             MoveMenu(app: app, from: folderID)
