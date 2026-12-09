@@ -1,5 +1,8 @@
-- The first public release of Dock Buddy.
-- Tuck your apps into folders in the Dock and the menu bar, sorted for you by kind.
-- Pick a look for each folder: Glass, Paper, Graphite, five colors or your own.
-- Edit → Undo takes back any change, and File → Restore Previous Dock puts your Dock back.
-- Dock Buddy now keeps itself up to date. Turn it off in Settings → Updates.
+- A new welcome: see your Dock tidied three ways, pick the folders to keep, choose a look, then click Apply.
+- Keep Favorites leaves the apps you open most in your Dock.
+- File → Restore Previous Dock puts your icons back and keeps every app in reach.
+- Delete or rename a folder in Finder and your Dock follows. A deleted folder's apps go back to the Dock.
+- Two copies of one app, such as a beta next to the release, each keep their icon.
+- VoiceOver can choose a way to tidy and turn folders on and off in the welcome.
+- The menu bar panel uses less memory.
+- Fixed: blank folder icons after quitting, an empty New Folder left behind, and a Dock that couldn't be read being treated as an empty one.
