@@ -295,8 +295,8 @@ The owner: "make the background more white, and lightmode, imporve onboarding to
 
 The owner: "simplify github descipiton etc and naming to be more clearand simplle, follow inna and other opensource software for inspriation". IINA, Ice, Maccy, Rectangle and Stats were read for the pattern.
 
-- **Description:** "iPhone-style folders for your Mac's Dock." One line, as theirs are ("The modern video player for macOS."). Topics: what the app is and does, not what it is built with (Sparkle is gone from them).
-- **README:** the icon, the name and the one line centred, then Download · Website · Guide · Releases, one line of facts, the loop. Then Features (plain bullets), Install, Build, Contributing, License. The long "Make it yours" list moved out; the guide has it.
+- **Description:** "Folders for your Dock." (the owner, the same day: "Even simper, folders for your dock"; it replaced "iPhone-style folders for your Mac's Dock.") One line, as theirs are ("The modern video player for macOS."). Topics: what the app is and does, not what it is built with (Sparkle is gone from them).
+- **README, as short as it goes:** the icon, the name and "Folders for your Dock." centred, then Download · Website · Guide and the loop. Four short features, one line to install, one command to build, the license. Everything else is in the guide and `DEVELOPING.md`.
 - **Pictures in one folder with plain names:** `Documentation/media/` holds `icon.png`, `demo.gif`, `install.png`, `window-light.png`, `window-dark.png`.
 - **CONTRIBUTING.md:** how to report and send a change, and that a pull request may also ship in the Mac App Store edition (the GPL alone doesn't fit the store's terms).
 - **Left as is:** the app's name, the repo's name (`dock-buddy`, matching it) and the release names ("Dock Buddy 1.2"), already plain. `docs/` stays beside `Documentation/` because GitHub Pages serves the old site's forwarding pages from it.
