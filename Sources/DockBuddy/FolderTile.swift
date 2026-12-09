@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 
 /// The iOS-style folder icon: a tile on the macOS icon grid with the apps inside,
@@ -282,39 +283,48 @@ struct AppIcon: View {
     /// Nil for the size its place asks for (`iconPixels`).
     var pixels: Int?
     @Environment(\.iconPixels) private var inherited
+    /// Bumped to draw again: when this icon was still on its way and icons arrived, or when
+    /// the look changed. An icon already drawn ignores arrivals, so a window filling with
+    /// 40 icons redraws only the ones still waiting.
+    @State private var redraws = 0
 
     var body: some View {
-        Image(nsImage: IconCache.shared.icon(url, pixels: pixels ?? inherited))
+        _ = redraws
+        let cache = IconCache.shared
+        let image = cache.icon(url, pixels: pixels ?? inherited)
+        let waiting = cache.isPlaceholder(image)
+        return Image(nsImage: image)
             .resizable()
             .interpolation(.high)
+            .onReceive(cache.changes) { change in
+                if waiting || change == .look { redraws &+= 1 }
+            }
     }
 }
 
 /// App icons, drawn once in the system's light or dark look so they match the real Dock.
 /// A first draw takes about 15 ms, so it happens off the main thread: a view gets an
 /// empty image at once and draws again when its icon arrives.
-@MainActor @Observable
+@MainActor
 final class IconCache {
     static let shared = IconCache()
-    @ObservationIgnored private var images: [String: NSImage] = [:]
-    @ObservationIgnored private var drawing: Set<String> = []
+    private var images: [String: NSImage] = [:]
+    private var drawing: Set<String> = []
     /// The look the kept icons were drawn in.
-    @ObservationIgnored private var drawnDark = Appearance.isDark
-    /// Counts icons as they arrive. A view that was handed an empty image read it, so it draws again.
-    /// Bumped once for all the icons that land in one turn of the main thread, not once each:
-    /// each bump redraws every view still waiting, so a window filling with 40 icons redrew
-    /// hundreds of times.
-    private var arrived = 0
-    @ObservationIgnored private var arrivalPending = false
-    /// Counts switches between light and dark, which every icon follows.
-    private var switched = 0
+    private var drawnDark = Appearance.isDark
+    /// What changed, for the views showing icons (`AppIcon`).
+    enum Change { case arrived, look }
+    let changes = PassthroughSubject<Change, Never>()
+    /// Arrivals are told once for all the icons that land in one turn of the main thread, not
+    /// once each: a window filling with 40 icons would otherwise redraw hundreds of times.
+    private var arrivalPending = false
     private static let empty = NSImage(size: NSSize(width: 1, height: 1))
 
+    func isPlaceholder(_ image: NSImage) -> Bool { image === Self.empty }
+
     func icon(_ url: URL?, pixels: Int = 256) -> NSImage {
-        _ = switched
         let dark = Appearance.isDark, key = Self.key(url, pixels, dark)
         if let image = images[key] { return image }
-        _ = arrived
         if drawing.insert(key).inserted {
             Task.detached(priority: .userInitiated) {
                 let image = Self.draw(url, pixels: pixels, dark: dark)
@@ -351,11 +361,11 @@ final class IconCache {
         guard Appearance.isDark != drawnDark else { return }
         drawnDark.toggle()
         images.removeAll()
-        switched += 1
+        changes.send(.look)
     }
 
     nonisolated static let finder = URL(fileURLWithPath: "/System/Library/CoreServices/Finder.app")
-    @ObservationIgnored lazy var trash = Self.rasterize(
+    lazy var trash = Self.rasterize(
         NSImage(named: NSImage.trashEmptyName) ?? NSImage(), size: NSSize(width: 256, height: 256), dark: Appearance.isDark)
 
     private func keep(_ image: NSImage, for key: String) {
@@ -367,7 +377,7 @@ final class IconCache {
         DispatchQueue.main.async {
             MainActor.assumeIsolated {
                 self.arrivalPending = false
-                self.arrived += 1
+                self.changes.send(.arrived)
             }
         }
     }

@@ -92,7 +92,7 @@ enum AppOpener {
     }
 
     @MainActor static func cantOpen(_ app: URL) {
-        NSApp.activate()
+        NSApp.activateNow()
         let alert = NSAlert()
         let exists = FileManager.default.fileExists(atPath: app.path)
         alert.messageText = exists ? "\(AppInfo.name(app)) Can’t Be Opened" : "\(AppInfo.name(app)) Isn’t on This Mac"

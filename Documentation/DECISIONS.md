@@ -1,5 +1,15 @@
 # Decisions
 
+## 2026-12-09: Intel Macs back to Ventura, and a download for each kind of Mac
+
+The owner: "implement intel mac support since my macbook is older, i want it to be set up performance matches and speed, and lightwight", then "i got m4 mac mini with silicon, so i want two downloads and set ups". Their MacBook is Intel on macOS 13 Ventura.
+
+- **macOS 13 or later**, down from 26. Everything newer goes through one file, `Sources/DockBuddy/Compat.swift`, which takes the newer API when it's there, so macOS 26 looks and works as before. Before 26: frosted materials for Liquid Glass, and a flat tint for the Dock preview's glass (nothing behind it to blur). Before 14 or 15: arrow keys in the menu bar search, Space in Add Apps, the Suggestions header's hide button and paged swiping in an open folder are left out; each has another way.
+- **ObservableObject, not @Observable** (macOS 14). Redraws stay narrow by hand: the welcome writes the pointer to `Gaze` without watching it; only `WatchingBuddy` does. An `AppIcon` redraws only while its icon is on its way, or when the look changes.
+- **Two downloads**, each with only its Mac's code: `Dock-Buddy.dmg` for Apple silicon (the name every link already uses) and `Dock-Buddy-Intel.dmg`. About 4.3 MB installed each, down from 7.1 MB for both in one. Sparkle is thinned too (project.yml). The website's Download button stays Apple silicon; `/download/intel` is the Intel one.
+- **One update feed for both.** Its Apple silicon item comes first with `hardwareRequirements arm64`; Sparkle skips it on Intel and, between items of one version, takes the first. So copies from before the split go to the right one, and the feed URL in the app doesn't change.
+- **The Mac App Store edition stays one app for both** (the store has no per-chip listing).
+
 ## 2026-12-07: No arrows on apps in a Dock folder
 
 The owner: "can you improve icon when in folder remove tiny icon top right saying itll open, so it looks more seamless and clean".

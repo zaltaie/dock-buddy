@@ -71,7 +71,7 @@ There's no account, no analytics and no ads, and this edition never connects to 
 Good to know
 To show and change your Dock, Dock Buddy asks you once to install a small helper. It's a short script you save yourself, you can read every line, and moving it to the Trash turns it off. Without it, your folders and the menu bar still work.
 
-Requires macOS 26 or later. Runs on Apple silicon and Intel.
+Requires macOS 13 or later. Runs on Apple silicon and Intel.
 ```
 
 ## Notes for App Review

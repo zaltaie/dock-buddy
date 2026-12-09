@@ -148,7 +148,7 @@ enum DockHelper {
 /// Where the Dock preview goes in the Mac App Store edition until the helper is installed:
 /// one thing to do, and the folders you have, ready to drag to the Dock by hand.
 struct DockSetup: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
 
     var body: some View {
         let folders = store.saved.filter { $0.savedName != nil }.prefix(6)
@@ -175,13 +175,13 @@ struct DockSetup: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Button("Install Helper…") { store.installHelper() }
-                .buttonStyle(.glassProminent)
+                .prominentButton()
                 .controlSize(.large)
                 .accessibilityIdentifier("install-helper")
         }
         .padding(16)
         .frame(maxWidth: 720)
-        .background(.regularMaterial, in: .rect(cornerRadius: 20))   // design-lint: ignore raw-radius - the Dock's stand-in, rounded as the Dock is
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))   // design-lint: ignore raw-radius - the Dock's stand-in, rounded as the Dock is
         .accessibilityIdentifier("dock-setup")
     }
 }
@@ -189,7 +189,7 @@ struct DockSetup: View {
 /// Settings > General > Dock, in the Mac App Store edition only: whether the helper is installed, and
 /// the way to it, so it's as easy to remove as it was to install.
 struct HelperSettings: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
 
     var body: some View {
         Section {

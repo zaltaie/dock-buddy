@@ -6,9 +6,8 @@ import SwiftUI
 /// page. Or type a few letters and press Return. A folder shown here doesn't need a place
 /// in the Dock.
 struct Launcher: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.openWindow) private var openWindow
-    @Environment(\.openSettings) private var openSettings
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var scheme
@@ -49,11 +48,11 @@ struct Launcher: View {
             footer
         }
         .frame(width: size.width)
-        .animation(.snappy(duration: 0.25), value: open)
+        .animation(.brisk(duration: 0.25), value: open)
         .onAppear { searching = true }
         .onDisappear { open = nil; query = ""; page = 0 }
-        .onChange(of: query) { picked = 0 }
-        .onChange(of: open) { page = 0 }
+        .onChanged(of: query) { picked = 0 }
+        .onChanged(of: open) { page = 0 }
         .onExitCommand {
             if !query.isEmpty { query = "" } else if open != nil { open = nil } else { dismiss() }
         }
@@ -69,8 +68,8 @@ struct Launcher: View {
                 .textFieldStyle(.plain)
                 .focused($searching)
                 .onSubmit { if matches.indices.contains(picked) { launch(matches[picked].app) } }
-                .onKeyPress(.downArrow) { picked = min(picked + 1, max(0, matches.count - 1)); return .handled }
-                .onKeyPress(.upArrow) { picked = max(picked - 1, 0); return .handled }
+                .onKey(.downArrow) { picked = min(picked + 1, max(0, matches.count - 1)); return true }
+                .onKey(.upArrow) { picked = max(picked - 1, 0); return true }
                 .accessibilityIdentifier("launcher-search")
         }
         .padding(.horizontal, 12)
@@ -128,7 +127,7 @@ struct Launcher: View {
                         }
                     }
                     .padding(8)
-                    .onChange(of: picked) {
+                    .onChanged(of: picked) {
                         if matches.indices.contains(picked) { proxy.scrollTo(matches[picked].id) }
                     }
                 }
@@ -144,7 +143,7 @@ struct Launcher: View {
                 ForEach(folders) { folder in
                     tile(folder.name) { open = folder.id } icon: { FolderFace(folder: folder, size: size.icon) }
                         .accessibilityValue(folder.apps.isEmpty ? "No apps yet" : appCount(folder.apps.count))
-                        .dropDestination(for: URL.self) { urls, _ in store.add(urls, to: folder.id) }
+                        .dropDestination(for: URL.self) { urls, _ in store.add(urls, to: folder.id) } isTargeted: { _ in }
                         .accessibilityIdentifier("launcher-folder-\(folder.name)")
                 }
             }
@@ -180,27 +179,30 @@ struct Launcher: View {
                         .foregroundStyle(.secondary)
                         .frame(width: 3 * size.cell, height: 3 * size.row)
                 } else {
-                    ScrollView(.horizontal) {
-                        LazyHStack(spacing: 0) {
-                            ForEach(pages.indices, id: \.self) { index in
-                                LazyVGrid(columns: Array(repeating: GridItem(.fixed(size.cell), spacing: 0), count: 3), spacing: 0) {
-                                    ForEach(pages[index]) { app in
-                                        tile(app.label) { launch(app) } icon: { AppIcon(url: app.url) }
-                                            .contextMenu {
-                                                Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([app.url]) }
-                                            }
-                                    }
+                    if #available(macOS 14, *) {
+                        ScrollView(.horizontal) {
+                            LazyHStack(spacing: 0) {
+                                ForEach(pages.indices, id: \.self) { index in
+                                    page(pages[index])
+                                        .id(index)
                                 }
-                                .frame(width: 3 * size.cell, height: 3 * size.row, alignment: .top)
-                                .id(index)
                             }
+                            .scrollTargetLayout()
                         }
-                        .scrollTargetLayout()
+                        .scrollTargetBehavior(.paging)
+                        .scrollPosition(id: $page)
+                        .scrollIndicators(.never)   // .hidden still shows a bar while a mouse is connected
+                        .frame(width: 3 * size.cell, height: 3 * size.row)
+                    } else {
+                        // Before macOS 14 a scroll view can't stop on pages: one page at a time,
+                        // turned with the dots below.
+                        let index = min(page ?? 0, pages.count - 1)
+                        page(pages[index])
+                            .id(index)
+                            .transition(.opacity)
+                            .frame(width: 3 * size.cell, height: 3 * size.row)
+                            .clipped()
                     }
-                    .scrollTargetBehavior(.paging)
-                    .scrollPosition(id: $page)
-                    .scrollIndicators(.never)   // .hidden still shows a bar while a mouse is connected
-                    .frame(width: 3 * size.cell, height: 3 * size.row)
                 }
                 if pages.count > 1 {
                     dots(pages.count)
@@ -217,12 +219,25 @@ struct Launcher: View {
         .padding(.bottom, 16)
     }
 
+    /// Nine apps, three across.
+    private func page(_ apps: [AppItem]) -> some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.fixed(size.cell), spacing: 0), count: 3), spacing: 0) {
+            ForEach(apps) { app in
+                tile(app.label) { launch(app) } icon: { AppIcon(url: app.url) }
+                    .contextMenu {
+                        Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([app.url]) }
+                    }
+            }
+        }
+        .frame(width: 3 * size.cell, height: 3 * size.row, alignment: .top)
+    }
+
     /// Which page you're on. Click a dot to go to its page.
     private func dots(_ count: Int) -> some View {
         let current = min(page ?? 0, count - 1)
         return HStack(spacing: 0) {
             ForEach(0..<count, id: \.self) { index in
-                Button { withAnimation(.snappy(duration: 0.3)) { page = index } } label: {
+                Button { withAnimation(.brisk(duration: 0.3)) { page = index } } label: {
                     Circle()
                         .fill(index == current ? AnyShapeStyle(.primary) : AnyShapeStyle(.tertiary))
                         .frame(width: 7, height: 7)
@@ -294,17 +309,14 @@ struct Launcher: View {
         HStack {
             Button("Open Dock Buddy") {
                 openWindow(id: "main")
-                NSApp.activate()
+                NSApp.activateNow()
                 dismiss()
             }
             .buttonStyle(.borderless)
             .accessibilityIdentifier("launcher-open")
             Spacer()
             Menu("More", systemImage: "ellipsis.circle") {
-                Button("Settings…") {
-                    openSettings()
-                    NSApp.activate()
-                }
+                SettingsButton()
                 Divider()
                 Button("Quit Dock Buddy") { NSApp.terminate(nil) }
             }

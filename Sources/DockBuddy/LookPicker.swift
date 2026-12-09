@@ -13,7 +13,7 @@ struct LookRow: View {
         HStack(spacing: 4) {
             ForEach(LookPreset.all) { preset in
                 Swatch(look: preset.look, selected: look == preset.look) {
-                    withAnimation(.snappy(duration: 0.2)) { look = preset.look }
+                    withAnimation(.brisk(duration: 0.2)) { look = preset.look }
                 }
                 .help(preset.name)
                 .accessibilityLabel(preset.name)
@@ -28,11 +28,11 @@ struct LookRow: View {
                 }
             Button {
                 rolls += 1
-                withAnimation(.snappy(duration: 0.25)) { look = LookPreset.random() }
+                withAnimation(.brisk(duration: 0.25)) { look = LookPreset.random() }
             } label: {
                 Image(systemName: "dice.fill")
                     .font(.title3)
-                    .symbolEffect(.bounce, value: rolls)
+                    .bounces(on: rolls)
             }
             .buttonStyle(.borderless)
             .help("Surprise Me")
@@ -68,7 +68,7 @@ struct Swatch: View {
             .contentShape(Circle())
         }
         .buttonStyle(.press)   // grows on hover, sinks while pressed, rings when chosen
-        .onHover { over in withAnimation(.snappy(duration: 0.15)) { hovering = over } }
+        .onHover { over in withAnimation(.brisk(duration: 0.15)) { hovering = over } }
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
@@ -106,14 +106,14 @@ struct LookEditor: View {
             HStack(spacing: 8) {
                 ControlGroup {
                     Button("Remove Color", systemImage: "minus") {
-                        withAnimation(.snappy) { look = TileLook(kind: .color, dots: Array(dots.prefix(1)), grain: look.grain) }
+                        withAnimation(.brisk) { look = TileLook(kind: .color, dots: Array(dots.prefix(1)), grain: look.grain) }
                     }
                     .disabled(dots.count < 2)
                     .accessibilityIdentifier("pad-remove")
                     Button("Add Color", systemImage: "plus") {
                         let first = dots[0]
                         let second = TileLook.Dot(hue: (first.hue + 0.12).truncatingRemainder(dividingBy: 1), vivid: min(1, first.vivid + 0.15))
-                        withAnimation(.snappy) { look = TileLook(kind: .color, dots: [first, second], grain: look.grain) }
+                        withAnimation(.brisk) { look = TileLook(kind: .color, dots: [first, second], grain: look.grain) }
                     }
                     .disabled(dots.count >= TileLook.maxDots)
                     .accessibilityIdentifier("pad-add")
@@ -123,10 +123,10 @@ struct LookEditor: View {
                 Spacer()
                 Button {
                     rolls += 1
-                    withAnimation(.snappy(duration: 0.25)) { look = LookPreset.random() }
+                    withAnimation(.brisk(duration: 0.25)) { look = LookPreset.random() }
                 } label: {
                     Label("Surprise Me", systemImage: "dice.fill")
-                        .symbolEffect(.bounce, value: rolls)
+                        .bounces(on: rolls)
                 }
                 .accessibilityIdentifier("pad-dice")
             }
@@ -159,7 +159,7 @@ struct ColorPad: View {
                     .overlay { Circle().strokeBorder(Pad.dotRing, lineWidth: 3) }
                     .shadow(color: Pad.dotShadow, radius: 3, y: 1)
                     .scaleEffect(dragging == i && !reduceMotion ? 1.3 : 1)
-                    .animation(.snappy(duration: 0.15), value: dragging)
+                    .animation(.brisk(duration: 0.15), value: dragging)
                     // Each dot is its own element, before it's placed, so VoiceOver finds it where
                     // it is: up and down move it across the hues, two actions make it stronger or softer.
                     .accessibilityElement()
@@ -181,7 +181,7 @@ struct ColorPad: View {
                     if let i = dragging, dots.indices.contains(i) { dots[i] = dot(at: drag.location) }
                 }
                 .onEnded { _ in dragging = nil })
-        .pointerStyle(.grabIdle)
+        .grabPointer()
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Color Pad")
         .accessibilityIdentifier("pad")
@@ -230,7 +230,7 @@ struct CellStyle: ButtonStyle {
                               : AnyShapeStyle(configuration.isPressed ? Color.pressed : hovering ? Color.hovered : Color.clear))
                 }
                 .scaleEffect(configuration.isPressed && !reduceMotion ? 0.95 : 1)
-                .animation(.snappy(duration: 0.15), value: configuration.isPressed)
+                .animation(.brisk(duration: 0.15), value: configuration.isPressed)
                 .onHover { hovering = $0 }
         }
     }

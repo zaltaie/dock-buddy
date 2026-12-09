@@ -1,48 +1,47 @@
 import AppKit
-import Observation
 import SwiftUI
 
 /// The app's state: the real Dock, your folders as saved, and the draft you're editing.
 /// Nothing touches the Dock until `apply()`.
-@MainActor @Observable
-final class Store {
-    var folders: [DockFolder] = []
-    var selection: DockFolder.ID?
-    var errorMessage: String?
-    var saved: [DockFolder] = []
-    var base = DockState()
-    var meta: [String: FolderMeta] = [:]
-    var home: [String] = []
+@MainActor
+final class Store: ObservableObject {
+    @Published var folders: [DockFolder] = []
+    @Published var selection: DockFolder.ID?
+    @Published var errorMessage: String?
+    @Published var saved: [DockFolder] = []
+    @Published var base = DockState()
+    @Published var meta: [String: FolderMeta] = [:]
+    @Published var home: [String] = []
     /// The Mac App Store edition reaches the Dock through a helper you install (`DockHelper`).
-    var helperInstalled = DockHelper.installed
+    @Published var helperInstalled = DockHelper.installed
     /// False only in the Mac App Store edition before the helper is installed: folders still
     /// work and open from the menu bar, but the Dock can't be shown or updated.
     var reachesDock: Bool { helperInstalled }
-    @ObservationIgnored private var readingDock = false
+    private var readingDock = false
     /// Counts reloads. A timed read of the Dock that started before one is out of date when it lands.
-    @ObservationIgnored private var generation = 0
+    private var generation = 0
     /// A short celebration after the Dock changes.
-    var moment: Moment?
+    @Published var moment: Moment?
     /// Suggestions you hid, by name in lower case. They stay hidden until you show them again.
-    var hiddenSuggestions: Set<String> = [] {
+    @Published var hiddenSuggestions: Set<String> = [] {
         didSet { if canAutoApply { Prefs.store.set(hiddenSuggestions.sorted(), forKey: Prefs.hiddenSuggestions) } }
     }
     /// Apps you took out of a folder: no suggestion offers them again, so taking one out
     /// doesn't bring it straight back as "1 more app". Adding it to a folder clears it.
-    var leftOut: Set<String> = [] {
+    @Published var leftOut: Set<String> = [] {
         didSet { if canAutoApply { Prefs.store.set(leftOut.sorted(), forKey: Prefs.leftOutApps) } }
     }
     /// Every installed app, with its kind and when you last used it, for suggestions that
     /// look past your Dock. Read off the main thread at launch and again every 10 minutes
     /// you come back; empty in tests, so theirs come from the made-up Dock alone.
-    var catalog = AppCatalog()
-    @ObservationIgnored private var scanningApps = false
+    @Published var catalog = AppCatalog()
+    private var scanningApps = false
     /// True while an automatic Apply is waiting for you to finish.
-    var applySoon = false
+    @Published var applySoon = false
     /// Whether the welcome shows the Dock preview: only on its pages that change your Dock.
-    var onboardingShowsDock = false
+    @Published var onboardingShowsDock = false
     /// Onboarding makes its own folders and applies them itself.
-    var onboarding = false {
+    @Published var onboarding = false {
         didSet {
             guard oldValue, !onboarding else { return }
             drafts = []
@@ -60,40 +59,40 @@ final class Store {
         }
     }
     /// What onboarding's current picks added: a folder it made, or apps it put in one of yours.
-    @ObservationIgnored private var drafts: [(id: UUID, apps: Set<String>, made: Bool)] = []
+    private var drafts: [(id: UUID, apps: Set<String>, made: Bool)] = []
     var autoApply: Bool { canAutoApply && Prefs.store.object(forKey: Prefs.autoApply) as? Bool ?? true }
     /// Only the app's own store may write the Dock by itself; tests and previews never do.
-    @ObservationIgnored let canAutoApply: Bool
-    @ObservationIgnored private var pendingApply: Task<Void, Never>?
+    let canAutoApply: Bool
+    private var pendingApply: Task<Void, Never>?
     /// Set while a folder's name has focus: the Dock waits for a pause in your typing, so it
     /// isn't written half-typed, and updates as soon as you leave the field. (Clicking around
     /// on a Mac doesn't take focus from a text field, so it can't wait for that alone.)
-    @ObservationIgnored var typingName = false {
+    var typingName = false {
         didSet { if !typingName { scheduleApply() } }
     }
-    @ObservationIgnored var reopenWindow: (() -> Void)?
+    var reopenWindow: (() -> Void)?
     /// The window's, so Edit > Undo takes back edits that aren't applied yet.
-    @ObservationIgnored var undoManager: UndoManager?
-    @ObservationIgnored private var lastEdit: (action: String, at: Date)?
+    var undoManager: UndoManager?
+    private var lastEdit: (action: String, at: Date)?
     /// Checks for changes made in the Dock or in Finder every 2 seconds, only while Dock Buddy
     /// is the front app. With another app in front it doesn't run, so it never wakes the Mac.
-    @ObservationIgnored private var timer: Timer?
+    private var timer: Timer?
     /// When the Dock and the folders last changed, as of the last read (`DockPrefs.changes`).
-    @ObservationIgnored private var lastChanges: [Date]?
+    private var lastChanges: [Date]?
 
     /// Folders deleted outside the app, in Finder, that your Dock still shows or that were hiding
     /// apps. They wait for Apply like a folder deleted here: its tile goes, its apps come back.
-    var gone: [String] = []
+    @Published var gone: [String] = []
     /// Whether an app is still on this Mac: one uninstalled while a folder hid it doesn't come
     /// back to the Dock as a question mark. The tests' made-up Docks say yes to every app.
-    @ObservationIgnored var isInstalled: (URL) -> Bool = { FileManager.default.fileExists(atPath: $0.path) }
+    var isInstalled: (URL) -> Bool = { FileManager.default.fileExists(atPath: $0.path) }
     /// How often you've opened an app, asked of Spotlight for that one app (`tidy`). A seam: the
     /// tests answer for themselves.
-    @ObservationIgnored var useCount: (URL) -> Int = { AppCatalog.uses(of: $0) }
+    var useCount: (URL) -> Int = { AppCatalog.uses(of: $0) }
     /// Called after every load, so the app can tell when it has nothing left to show (`AppDelegate`).
-    @ObservationIgnored var afterLoad: (() -> Void)?
+    var afterLoad: (() -> Void)?
     /// True while Apply runs: the load at its end doesn't start another.
-    @ObservationIgnored private var applying = false
+    private var applying = false
 
     var hasChanges: Bool { folders != saved || !gone.isEmpty }
     var canRestore: Bool { !DockPrefs.allBackups().isEmpty }
@@ -537,9 +536,9 @@ final class Store {
     }
 
     /// Set to open Add Apps for the selected folder, from the menu or a folder's menu.
-    var addingApps = false
+    @Published var addingApps = false
     /// The main window is open. Add Apps, Delete Folder and Undo all live in it.
-    var windowOpen = false
+    @Published var windowOpen = false
 
     /// The folder an app is in, if any.
     func folder(holding key: String) -> DockFolder? {
@@ -955,7 +954,7 @@ final class Store {
                     folder.savedName = store.applied(folder.id)?.savedName
                     return folder
                 }
-                withAnimation(.snappy) {
+                withAnimation(.brisk) {
                     store.folders = back
                     store.selection = back.contains { $0.id == oldSelection } ? oldSelection : back.first?.id
                 }

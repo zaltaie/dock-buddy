@@ -5,7 +5,7 @@ From a private project to a public Mac app. Tick each box in order; the later on
 ## 1. Ready to share (done December 7, 2026)
 
 - [x] Code public at https://github.com/zaltaie/dock-buddy
-- [x] Notarized DMG on GitHub Releases. Share this link: https://github.com/zaltaie/dock-buddy/releases/latest/download/Dock-Buddy.dmg
+- [x] Notarized DMGs on GitHub Releases. Share these links: https://github.com/zaltaie/dock-buddy/releases/latest/download/Dock-Buddy.dmg (Apple silicon) and https://github.com/zaltaie/dock-buddy/releases/latest/download/Dock-Buddy-Intel.dmg (Intel)
 - [x] Website at https://dock-buddy.pages.dev (Cloudflare Pages, source in `website/`, published by GitHub Actions) with Download, Privacy and Support pages and a link preview image. The old GitHub Pages addresses forward there
 - [x] Updates: every downloaded copy checks daily and installs signed updates (`RELEASING.md`)
 - [x] Issue forms for bug reports and ideas

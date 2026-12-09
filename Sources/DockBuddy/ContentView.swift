@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 struct ContentView: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.openWindow) private var openWindow
     @Environment(\.undoManager) private var undoManager
     /// Written the moment the welcome's Apply succeeds, so quitting on its last page doesn't bring it back.
@@ -15,11 +15,10 @@ struct ContentView: View {
     @State private var toast: Moment?
 
     var body: some View {
-        @Bindable var store = store
         Group {
             if onboarded { main } else {
                 Onboarding {
-                    withAnimation(.snappy) {
+                    withAnimation(.brisk) {
                         welcomed = true
                         store.onboarding = false
                     }
@@ -39,7 +38,7 @@ struct ContentView: View {
             if onboarded {
                 ToolbarItem(placement: .primaryAction) {
                     Button("New Folder", systemImage: "folder.badge.plus") {
-                        withAnimation(.snappy) { _ = store.newFolder() }
+                        withAnimation(.brisk) { _ = store.newFolder() }
                     }
                     .help("New Folder")
                     .accessibilityIdentifier("new-folder")
@@ -47,9 +46,9 @@ struct ContentView: View {
             }
             // Revert and Apply only exist while there's something to apply that isn't about to apply itself.
             if onboarded && store.hasChanges && !store.applySoon {
-                ToolbarSpacer(.fixed, placement: .primaryAction)
+                if #available(macOS 26, *) { ToolbarSpacer(.fixed, placement: .primaryAction) }
                 ToolbarItemGroup(placement: .primaryAction) {
-                    Button("Revert") { withAnimation(.snappy) { store.revert() } }
+                    Button("Revert") { withAnimation(.brisk) { store.revert() } }
                         .accessibilityIdentifier("revert")
                     // The orange dot says edits are waiting, as the dot on each edited folder does.
                     Button { store.apply() } label: {
@@ -58,7 +57,7 @@ struct ContentView: View {
                             Text("Apply")
                         }
                     }
-                    .buttonStyle(.glassProminent)
+                    .prominentButton()
                     .help("Update your Dock with your changes")
                     .accessibilityLabel("Apply")
                     .accessibilityIdentifier("apply")
@@ -70,19 +69,19 @@ struct ContentView: View {
         } message: {
             Text(store.errorMessage ?? "")
         }
-        .onChange(of: store.moment) { toast = store.moment }
+        .onChanged(of: store.moment) { toast = store.moment }
         .task(id: toast) {
             guard toast != nil else { return }
             Feedback.applied.play()
             try? await Task.sleep(for: .seconds(2.8))
             // A second Apply ends this wait early. The toast is the new one's now, and it clears it.
             guard !Task.isCancelled else { return }
-            withAnimation(.snappy) {
+            withAnimation(.brisk) {
                 toast = nil
                 store.moment = nil
             }
         }
-        .animation(.snappy, value: toast)
+        .animation(.brisk, value: toast)
         .onAppear {
             store.reopenWindow = { openWindow(id: "main") }
             store.undoManager = undoManager
@@ -95,7 +94,7 @@ struct ContentView: View {
             // A New Folder you never filled would be written to the Dock as an empty folder.
             store.dropUnfilledFolders(keeping: nil)
         }
-        .onChange(of: undoManager) { store.undoManager = undoManager }
+        .onChanged(of: undoManager) { store.undoManager = undoManager }
     }
 
     private var main: some View {
@@ -109,10 +108,10 @@ struct ContentView: View {
             } else if store.folders.isEmpty {
                 Welcome()
             } else {
-                ContentUnavailableView("No Folder Selected", systemImage: "square.grid.2x2")
+                EmptyState("No Folder Selected", systemImage: "square.grid.2x2")
             }
         }
-        .onChange(of: store.selection) { withAnimation(.snappy) { store.dropUnfilledFolders(keeping: store.selection) } }
+        .onChanged(of: store.selection) { withAnimation(.brisk) { store.dropUnfilledFolders(keeping: store.selection) } }
         .overlay(alignment: .bottom) {
             if let toast {
                 MomentToast(moment: toast)
@@ -137,7 +136,7 @@ struct MomentToast: View {
         .padding(.leading, 12)
         .padding(.trailing, 20)
         .padding(.vertical, 8)
-        .glassEffect(.regular, in: .capsule)
+        .glassSurface(in: Capsule())
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("moment")
     }
@@ -145,7 +144,7 @@ struct MomentToast: View {
 
 /// No folders yet: Buddy watches the pointer, and your apps, grouped by kind, are one click away.
 struct Welcome: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @State private var gaze = Gaze()
     @AppStorage(Prefs.showSuggestions, store: Prefs.store) private var showSuggestions = true
 
@@ -170,10 +169,10 @@ struct Welcome: View {
                     }
                     if suggestions.count > 1 {
                         Button("Make All \(suggestions.count)", systemImage: "wand.and.sparkles") {
-                            withAnimation(.snappy) { store.tidyUp() }
+                            withAnimation(.brisk) { store.tidyUp() }
                             Feedback.made.play()
                         }
-                        .buttonStyle(.glass)
+                        .glassButton()
                         .accessibilityIdentifier("tidy-up")
                     }
                 }
@@ -190,12 +189,12 @@ struct Welcome: View {
 /// A suggested folder, drawn as it would look; click to make it.
 struct SuggestionCard: View {
     let suggestion: Suggestion
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @State private var hovering = false
 
     var body: some View {
         Button {
-            withAnimation(.snappy) { store.accept(suggestion) }
+            withAnimation(.brisk) { store.accept(suggestion) }
             Feedback.made.play()
         } label: {
             VStack(spacing: 6) {
@@ -212,7 +211,7 @@ struct SuggestionCard: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.press)   // a folder you can click, like the Dock's: grows on hover, sinks while pressed
-        .onHover { over in withAnimation(.snappy(duration: 0.15)) { hovering = over } }
+        .onHover { over in withAnimation(.brisk(duration: 0.15)) { hovering = over } }
         .help(suggestion.action)
         .contextMenu { SuggestionMenu(suggestion: suggestion) }
         .accessibilityIdentifier("suggestion-\(suggestion.name)")
@@ -247,14 +246,13 @@ extension Binding where Value == Bool {
 // MARK: Sidebar
 
 struct Sidebar: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     /// Click Suggestions to fold it away; it stays folded.
     @AppStorage(Prefs.suggestionsShown, store: Prefs.store) private var suggestionsShown = true
     /// Off: no suggestions anywhere until you turn them back on (View menu, Settings → Folders).
     @AppStorage(Prefs.showSuggestions, store: Prefs.store) private var showSuggestions = true
 
     var body: some View {
-        @Bindable var store = store
         let suggestions = showSuggestions ? store.suggestions : []
         List(selection: $store.selection) {
             if !store.folders.isEmpty {
@@ -263,38 +261,46 @@ struct Sidebar: View {
                         FolderRow(folder: folder)
                             .tag(folder.id)
                             .dropDestination(for: URL.self) { urls, _ in
-                                withAnimation(.snappy) { _ = store.add(urls, to: folder.id) }
-                            }
+                                withAnimation(.brisk) { store.add(urls, to: folder.id) }
+                            } isTargeted: { _ in }
                             .contextMenu { FolderMenu(id: folder.id) }
                     }
-                    .onMove { from, to in withAnimation(.snappy) { store.move(from: from, to: to) } }
+                    .onMove { from, to in withAnimation(.brisk) { store.move(from: from, to: to) } }
                 }
             }
             if !suggestions.isEmpty {
-                Section("Suggestions", isExpanded: $suggestionsShown) {
-                    ForEach(suggestions) { SuggestionRow(suggestion: $0) }
-                }
-                .sectionActions {
-                    // Not wanted at all: the section goes, and stays gone.
-                    Button("Hide Suggestions", systemImage: "eye.slash") {
-                        withAnimation(.snappy) { showSuggestions = false }
+                if #available(macOS 15, *) {
+                    Section("Suggestions", isExpanded: $suggestionsShown) {
+                        ForEach(suggestions) { SuggestionRow(suggestion: $0) }
                     }
-                    .labelStyle(.iconOnly)
-                    .help("Hide Suggestions. Show them again from the View menu.")
-                    .accessibilityIdentifier("hide-suggestions")
+                    .sectionActions {
+                        // Not wanted at all: the section goes, and stays gone.
+                        Button("Hide Suggestions", systemImage: "eye.slash") {
+                            withAnimation(.brisk) { showSuggestions = false }
+                        }
+                        .labelStyle(.iconOnly)
+                        .help("Hide Suggestions. Show them again from the View menu.")
+                        .accessibilityIdentifier("hide-suggestions")
+                    }
+                } else {
+                    // Before macOS 15 a sidebar section folds away from its own header; hiding
+                    // them all is in the View menu and Settings.
+                    Section("Suggestions") {
+                        ForEach(suggestions) { SuggestionRow(suggestion: $0) }
+                    }
                 }
             }
         }
         // Larger rows, as Mail and Finder offer: folders are pictures, and read better bigger.
         .environment(\.sidebarRowSize, .large)
-        .onDeleteCommand { withAnimation(.snappy) { store.delete(store.selection) } }
+        .onDeleteCommand { withAnimation(.brisk) { store.delete(store.selection) } }
     }
 }
 
 /// A folder's menu, the same in the sidebar and the Dock below: where it shows, and Delete.
 struct FolderMenu: View {
     let id: UUID
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
 
     var body: some View {
         if let folder = store.binding(for: id) {
@@ -311,7 +317,7 @@ struct FolderMenu: View {
             Toggle("Show in menu bar", isOn: folder.inMenuBar)  // copy-lint: ignore caps - the folder's own switch, worded as in its settings
             Divider()
             Button("Delete Folder", role: .destructive) {
-                withAnimation(.snappy) { store.delete(id) }
+                withAnimation(.brisk) { store.delete(id) }
             }
         }
     }
@@ -320,21 +326,21 @@ struct FolderMenu: View {
 /// A suggestion's menu, the same on the welcome and in the sidebar.
 struct SuggestionMenu: View {
     let suggestion: Suggestion
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
 
     var body: some View {
         Button(suggestion.action) {
-            withAnimation(.snappy) { store.accept(suggestion) }
+            withAnimation(.brisk) { store.accept(suggestion) }
             Feedback.made.play()
         }
         Divider()
-        Button("Hide Suggestion") { withAnimation(.snappy) { store.hide(suggestion) } }
+        Button("Hide Suggestion") { withAnimation(.brisk) { store.hide(suggestion) } }
     }
 }
 
 struct FolderRow: View {
     let folder: DockFolder
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
 
     var body: some View {
         HStack(spacing: 12) {
@@ -364,7 +370,7 @@ struct FolderRow: View {
 /// (a swipe or right-click does the same). A hidden one isn't offered again.
 struct SuggestionRow: View {
     let suggestion: Suggestion
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @State private var hovering = false
 
     var body: some View {
@@ -393,7 +399,7 @@ struct SuggestionRow: View {
                 .transition(.opacity)
             }
             Button {
-                withAnimation(.snappy) { store.accept(suggestion) }
+                withAnimation(.brisk) { store.accept(suggestion) }
                 Feedback.made.play()
             } label: {
                 Image(systemName: "plus.circle.fill")
@@ -406,7 +412,7 @@ struct SuggestionRow: View {
         }
         .padding(.vertical, 4)
         .contentShape(Rectangle())
-        .onHover { over in withAnimation(.snappy(duration: 0.15)) { hovering = over } }
+        .onHover { over in withAnimation(.brisk(duration: 0.15)) { hovering = over } }
         .swipeActions(edge: .trailing) {
             Button("Hide", systemImage: "eye.slash", action: hide)
         }
@@ -414,7 +420,7 @@ struct SuggestionRow: View {
     }
 
     private func hide() {
-        withAnimation(.snappy) { store.hide(suggestion) }
+        withAnimation(.brisk) { store.hide(suggestion) }
     }
 }
 
@@ -422,7 +428,7 @@ struct SuggestionRow: View {
 
 struct FolderEditor: View {
     @Binding var folder: DockFolder
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @State private var dropTargeted = false
     @State private var renaming: AppItem?
     @State private var newLabel = ""
@@ -451,7 +457,7 @@ struct FolderEditor: View {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 92, maximum: 120), spacing: 12)], spacing: 12) {
                     ForEach(folder.sortedApps) { app in
                         AppCell(app: app, folderID: folder.id) {
-                            withAnimation(.snappy) { store.remove(app, from: folder.id) }
+                            withAnimation(.brisk) { store.remove(app, from: folder.id) }
                         } onRename: {
                             newLabel = app.label
                             renaming = app
@@ -468,7 +474,7 @@ struct FolderEditor: View {
                     }
                 }
                 .dropDestination(for: URL.self) { urls, _ in
-                    withAnimation(.snappy) { store.add(urls, to: folder.id) }
+                    withAnimation(.brisk) { store.add(urls, to: folder.id) }
                 } isTargeted: { dropTargeted = $0 }
             } header: {
                 Text("Apps")
@@ -514,7 +520,7 @@ struct FolderEditor: View {
 
             Section {
                 Button("Delete Folder", role: .destructive) {
-                    withAnimation(.snappy) { store.delete(folder.id) }
+                    withAnimation(.brisk) { store.delete(folder.id) }
                 }
                 .accessibilityIdentifier("delete-folder")
             }
@@ -531,21 +537,21 @@ struct FolderEditor: View {
                 }
             }
             .ignoresSafeArea()
-            .animation(.snappy, value: folder.look)
+            .animation(.brisk, value: folder.look)
         }
-        .onChange(of: nameFocused) { store.typingName = nameFocused }
+        .onChanged(of: nameFocused) { store.typingName = nameFocused }
         .onDisappear { store.typingName = false }
         .task {
             // A brand-new folder opens ready to name.
             if folder.savedName == nil && folder.apps.isEmpty { nameFocused = true }
         }
-        .sheet(isPresented: Bindable(store).addingApps) {
+        .sheet(isPresented: $store.addingApps) {
             AppPicker(existing: Set(folder.apps.map(\.key)),
                       suggested: store.suggestedApps(for: folder.id),
                       elsewhere: Dictionary(store.folders.filter { $0.id != folder.id }
                           .flatMap { other in other.apps.map { ($0.key, other.displayName) } },
                           uniquingKeysWith: { a, _ in a })) { urls in
-                withAnimation(.snappy) { _ = store.add(urls, to: folder.id) }
+                withAnimation(.brisk) { _ = store.add(urls, to: folder.id) }
             }
         }
         .alert("Rename App", isPresented: Binding(present: $renaming)) {
@@ -573,7 +579,7 @@ struct LookTile: View {
                     Image(systemName: "paintpalette.fill")
                         .font(.title3)
                         .padding(6)
-                        .glassEffect(.regular.interactive(), in: .circle)
+                        .glassSurface(in: Circle(), interactive: true)
                         .opacity(hovering || editing ? 1 : 0)
                         .scaleEffect(hovering || editing ? 1 : 0.6)
                 }
@@ -581,7 +587,7 @@ struct LookTile: View {
                 .rotationEffect(.degrees(hovering ? -2 : 0))
         }
         .buttonStyle(.press)   // the folder icon itself: tilts and shows a palette on hover, sinks while pressed
-        .onHover { over in withAnimation(.snappy(duration: 0.2)) { hovering = over } }
+        .onHover { over in withAnimation(.brisk(duration: 0.2)) { hovering = over } }
         .disabled(folder.asStack)
         .help("Change Look")
         .accessibilityLabel("Change Look")
@@ -624,7 +630,7 @@ struct AppCell: View {
         .frame(maxWidth: .infinity)
         .padding(.vertical, 4)
         .contentShape(Rectangle())
-        .onHover { over in withAnimation(.snappy(duration: 0.15)) { hovering = over } }
+        .onHover { over in withAnimation(.brisk(duration: 0.15)) { hovering = over } }
         .draggable(app.url)
         // One element for VoiceOver: the app's name, said once, with Rename and Remove from Folder
         // as its actions. The badge above only exists under the pointer, and the name's tooltip
@@ -649,16 +655,16 @@ struct AppCell: View {
 struct MoveMenu: View {
     let app: AppItem
     let from: UUID
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
 
     var body: some View {
         Menu("Move to Folder") {
             ForEach(store.folders.filter { $0.id != from }) { folder in
-                Button(folder.displayName) { withAnimation(.snappy) { store.move(app, to: folder.id) } }
+                Button(folder.displayName) { withAnimation(.brisk) { store.move(app, to: folder.id) } }
             }
             if store.folders.count > 1 { Divider() }
             Button("New Folder") {
-                withAnimation(.snappy) { _ = store.moveToNewFolder(app) }
+                withAnimation(.brisk) { _ = store.moveToNewFolder(app) }
                 Feedback.made.play()
             }
         }

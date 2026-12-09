@@ -6,7 +6,7 @@
 name: DockBuddy
 options:
   deploymentTarget:
-    macOS: "26.0"
+    macOS: "13.0"
 configFiles:
   Debug: Resources/Version.xcconfig
   Release: Resources/Version.xcconfig
@@ -15,7 +15,7 @@ settings:
     DEVELOPMENT_TEAM: Z2C5J3TLV7
     CODE_SIGN_STYLE: Automatic
     SWIFT_VERSION: "5.0"
-    MACOSX_DEPLOYMENT_TARGET: "26.0"
+    MACOSX_DEPLOYMENT_TARGET: "13.0"   # Ventura, for Intel Macs that stop there (Sources/DockBuddy/Compat.swift)
     DEAD_CODE_STRIPPING: YES   # code nothing calls is left out of the binary
   configs:
     # Smaller rather than faster: the app waits on the disk and SwiftUI, not on its own code.
@@ -86,4 +86,20 @@ targets:
           - $(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)
         outputFiles:
           - $(DERIVED_FILE_DIR)/updates-merged
+        basedOnDependencyAnalysis: false
+      # A download for one kind of Mac (./build.sh --dmg builds with one ARCHS) carries only that
+      # Mac's code. Sparkle comes built for both; its other half goes here, before Xcode signs it.
+      - name: Keep only this Mac's code in the frameworks
+        script: |
+          set -e
+          [ "$(echo $ARCHS | wc -w)" -eq 1 ] || exit 0
+          FRAMEWORKS="$TARGET_BUILD_DIR/$FRAMEWORKS_FOLDER_PATH"
+          [ -d "$FRAMEWORKS" ] || exit 0
+          find "$FRAMEWORKS" -type f | while IFS= read -r f; do
+            archs="$(lipo -archs "$f" 2>/dev/null)" || continue
+            [ "$archs" = "$ARCHS" ] || lipo "$f" -thin "$ARCHS" -output "$f"
+          done
+          touch "$DERIVED_FILE_DIR/frameworks-thinned"
+        outputFiles:
+          - $(DERIVED_FILE_DIR)/frameworks-thinned
         basedOnDependencyAnalysis: false

@@ -30,7 +30,7 @@ struct Onboarding: View {
     }
 
     var finish: () -> Void
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AccessibilityFocusState private var titleFocused: Bool
     @State private var step = Step.welcome
@@ -100,7 +100,7 @@ struct Onboarding: View {
                                 // Build Your Own is the tallest by far; the other pages don't take its height.
                                 if page.showsDock && !(page == .folders && mode == .own) { dockPages = max(dockPages, height) }
                             }
-                            .transition(reduceMotion ? .opacity : AnyTransition(PageSlide(heading: heading)))
+                            .transition(reduceMotion ? .opacity : pageSlide(heading))
                     }
                     .frame(minHeight: step.showsDock ? dockPages : nil, alignment: .top)
                     .padding(.top, 16)
@@ -110,7 +110,7 @@ struct Onboarding: View {
                 .padding(.horizontal, 32)
                 .frame(maxWidth: .infinity, minHeight: height)
             }
-            .scrollBounceBehavior(.basedOnSize)
+            .bouncesOnlyWhenScrolling()
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
             footer
         }
@@ -127,7 +127,7 @@ struct Onboarding: View {
             stopGlance()
             store.onboarding = false
         }
-        .onChange(of: step) {
+        .onChanged(of: step) {
             // VoiceOver starts each page at its title, once the page has slid in.
             Task {
                 try? await Task.sleep(for: .milliseconds(450))
@@ -207,13 +207,13 @@ struct Onboarding: View {
             Button(action: primaryAction) {
                 Text(primaryTitle).contentTransition(.opacity)
             }
-            .buttonStyle(.glassProminent)
+            .prominentButton()
             .keyboardShortcut(.defaultAction)
             .disabled(primaryDisabled)
             .accessibilityIdentifier(primaryID)
         }
-        .buttonStyle(.glass)
-        .controlSize(.extraLarge)
+        .glassButton()
+        .extraLargeControls()
         .overlay {
             if step != .helper { PageDots(step: step) }
         }
@@ -436,12 +436,12 @@ struct Onboarding: View {
                 }
                 .padding(16)
             }
-            .scrollBounceBehavior(.basedOnSize)
+            .bouncesOnlyWhenScrolling()
             .frame(maxWidth: 780, maxHeight: 160)
             .fixedSize(horizontal: false, vertical: true)
-            .background(Color.primary.opacity(0.035), in: .rect(cornerRadius: 12, style: .continuous))
+            .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
-        .onChange(of: naming) { left, now in
+        .onChanged(of: naming) { left, now in
             if let now { editing = now }       // clicking a name picks its folder
             if left != nil { redraft() }       // a name reaches the Dock below as you leave it
         }
@@ -488,7 +488,7 @@ struct Onboarding: View {
             // The count rolls down from your old Dock to your new one.
             shown = before
             try? await Task.sleep(for: .milliseconds(450))
-            withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .snappy(duration: 0.6)) { shown = landed }
+            withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .brisk(duration: 0.6)) { shown = landed }
         }
     }
 
@@ -672,6 +672,7 @@ private final class Heading {
 /// other way going back. The way is read as the page moves, not when it was drawn: a page
 /// that leaves after Back was last drawn while you were going forward, and would leave by
 /// the wrong edge.
+@available(macOS 14, *)
 private struct PageSlide: Transition {
     let heading: Heading
 
@@ -680,6 +681,30 @@ private struct PageSlide: Transition {
         MoveTransition(edge: arriving == heading.forward ? .trailing : .leading)
             .combined(with: .opacity)
             .apply(content: content, phase: phase)
+    }
+}
+
+/// The slide, or before macOS 14 a short one built from offsets that reads the way as it runs too.
+private func pageSlide(_ heading: Heading) -> AnyTransition {
+    if #available(macOS 14, *) { return AnyTransition(PageSlide(heading: heading)) }
+    return .asymmetric(
+        insertion: .modifier(active: OldPageSlide(heading: heading, arriving: true, active: true),
+                             identity: OldPageSlide(heading: heading, arriving: true, active: false)),
+        removal: .modifier(active: OldPageSlide(heading: heading, arriving: false, active: true),
+                           identity: OldPageSlide(heading: heading, arriving: false, active: false)))
+}
+
+/// macOS 13's page slide: a page comes in from 60 points to one side and leaves to the other.
+private struct OldPageSlide: ViewModifier {
+    let heading: Heading
+    let arriving: Bool
+    let active: Bool
+
+    func body(content: Content) -> some View {
+        let fromTrailing = arriving == heading.forward
+        content
+            .offset(x: active ? (fromTrailing ? 60 : -60) : 0)
+            .opacity(active ? 0 : 1)
     }
 }
 
@@ -718,7 +743,7 @@ private struct FeatureBadge: View {
             .font(.welcomeIcon)
             .foregroundStyle(icon.glyph)
             .frame(width: 40, height: 40)
-            .background(icon.tile, in: .rect(cornerRadius: 11, style: .continuous))
+            .background(icon.tile, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
             .accessibilityHidden(true)
     }
 }
@@ -797,7 +822,7 @@ private struct Tally: View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(count, format: .number)
                 .font(.system(size: size, weight: .bold))   // the title's weight, so the page is one voice
-                .contentTransition(.numericText(value: Double(count)))
+                .rollsNumber(Double(count))
             let icons = count == 1 ? "icon" : "icons"
             Text(count < before ? "\(icons) in your Dock, down from \(before)" : "\(icons) in your Dock")
                 .font(size > 40 ? .welcomeSubtitle : .welcomeRowDetail)
@@ -885,7 +910,7 @@ struct PickCard: View {
                             .symbolRenderingMode(.palette)
                             .foregroundStyle(chosen ? Color.white : Color.ink3, chosen ? Color.accentColor : Color.clear)
                             .background(Circle().fill(Color.welcomePage).padding(2))
-                            .contentTransition(.symbolEffect(.replace))
+                            .replacesSymbol()
                     }
                     .scaleEffect(hovering && !reduceMotion ? 1.05 : 1)
                 Text(suggestion.name)
@@ -1154,6 +1179,21 @@ private struct BubbleShape: Shape {
         tail.addLine(to: CGPoint(x: rect.minX - 8, y: rect.maxY + 4))
         tail.addLine(to: CGPoint(x: rect.minX + 22, y: rect.maxY - 2))
         tail.closeSubpath()
-        return Path(roundedRect: rect, cornerRadius: min(16, rect.height / 2), style: .continuous).union(tail)
+        let radius = min(16, rect.height / 2)
+        if #available(macOS 14, *) {
+            return Path(roundedRect: rect, cornerRadius: radius, style: .continuous).union(tail)
+        }
+        // Before macOS 14 there's no union, and the outline is stroked, so it's drawn as one
+        // line: the lower leading corner runs straight into the tail.
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX + radius, y: rect.minY))
+        path.addArc(tangent1End: CGPoint(x: rect.maxX, y: rect.minY), tangent2End: CGPoint(x: rect.maxX, y: rect.maxY), radius: radius)
+        path.addArc(tangent1End: CGPoint(x: rect.maxX, y: rect.maxY), tangent2End: CGPoint(x: rect.minX, y: rect.maxY), radius: radius)
+        path.addLine(to: CGPoint(x: rect.minX + 22, y: rect.maxY))
+        path.addLine(to: CGPoint(x: rect.minX - 8, y: rect.maxY + 4))
+        path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY - 12))
+        path.addArc(tangent1End: CGPoint(x: rect.minX, y: rect.minY), tangent2End: CGPoint(x: rect.maxX, y: rect.minY), radius: radius)
+        path.closeSubpath()
+        return path
     }
 }

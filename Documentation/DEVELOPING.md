@@ -24,7 +24,7 @@ Safety rules Apply follows, each covered by a test in `Tests/DockBuddyTests`:
 ./build.sh            # build/Dock Buddy.app (compiles the icon with actool)
 ./build.sh --install  # and copy to /Applications
 ./build.sh --testflight  # archive the store edition with Xcode, sign it and upload it to TestFlight
-./build.sh --dmg      # build/Dock-Buddy.dmg: the edition people download, Developer ID signed and notarized
+./build.sh --dmg      # build/Dock-Buddy.dmg (Apple silicon) and Dock-Buddy-Intel.dmg: the edition people download, signed and notarized
 ./build.sh --release  # publish it as a GitHub release, with the signed feed every copy checks for updates
 swift test            # plan tests on a made-up Dock, incl. a random-edit test; your Dock is never read or written
 ```
@@ -57,7 +57,8 @@ The Dock settings, folders and backups all go in that folder, the Dock is never 
 - The pointer moves only Buddy's eyes: the welcome pages under it aren't redrawn (`Gaze`, `WatchingBuddy`).
 - Apply writes a folder's icon only when it would look different, and backs up the Dock only when the Dock changes. One Dock read serves both the plan and the backup.
 - Icons on disk are as large as they're ever shown: a folder's icon is 512 px (the size `NSWorkspace.setIcon` makes), each app in a folder 256 px. About 90 KB an app, not 260 KB.
-- The binary is stripped and built for size (`-Osize`, dead code stripped): about 3 MB for Apple silicon and Intel together.
+- The binary is stripped and built for size (`-Osize`, dead code stripped): about 3 MB for Apple silicon and Intel together. Each download holds one of them (about 1.7 MB) and a thinned Sparkle: 4.3 MB installed.
+- It runs on macOS 13 and later. APIs from later macOS go through `Compat.swift`, never inline.
 
 Icon: `Resources/AppIcon.icon`, an Icon Composer document (SVG layers: tucked apps, body, eyes). Open it in Icon Composer to edit; macOS 26 renders its Liquid Glass, dark, clear and tinted looks.
 

@@ -72,21 +72,21 @@ extension Font {
 /// under Reduce Motion.
 enum Motion {
     /// A page sliding in, Buddy resizing, the Dock rising.
-    static func page(_ reduce: Bool) -> Animation { reduce ? .easeOut(duration: 0.2) : .snappy(duration: 0.4) }
+    static func page(_ reduce: Bool) -> Animation { reduce ? .easeOut(duration: 0.2) : .brisk(duration: 0.4) }
     /// Your Dock folding into folders, or opening back out.
-    static func dock(_ reduce: Bool) -> Animation { reduce ? .easeOut(duration: 0.2) : .snappy(duration: 0.45) }
+    static func dock(_ reduce: Bool) -> Animation { reduce ? .easeOut(duration: 0.2) : .brisk(duration: 0.45) }
     /// Choosing something: a ring, a tick, a count.
-    static let choose = Animation.snappy(duration: 0.25)
+    static let choose = Animation.brisk(duration: 0.25)
     /// The pointer over something.
-    static let hover = Animation.snappy(duration: 0.15)
+    static let hover = Animation.brisk(duration: 0.15)
     /// Something arriving on a page.
-    static let arrive = Animation.snappy(duration: 0.35)
+    static let arrive = Animation.brisk(duration: 0.35)
     /// Buddy's bubble popping open.
-    static let pop = Animation.spring(duration: 0.35, bounce: 0.35)
+    static let pop = Animation.springy(duration: 0.35, bounce: 0.35)
     /// Items on a page arrive one after another, a beat apart.
     static func stagger(_ order: Int) -> Duration { .milliseconds(140 + 70 * order) }
     /// A press going down and coming back: quicker than anything else, so a click feels instant.
-    static let press = Animation.snappy(duration: 0.12)
+    static let press = Animation.brisk(duration: 0.12)
 }
 
 /// Cards, tiles and cells you click: while the button is held they sink a little and darken,

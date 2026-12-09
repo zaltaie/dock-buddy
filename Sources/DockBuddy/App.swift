@@ -7,12 +7,13 @@ struct DockBuddyApp: App {
     @NSApplicationDelegateAdaptor private var delegate: AppDelegate
     @AppStorage(Prefs.menuBarIcon, store: Prefs.store) private var menuBarIcon = MenuBarIcon.buddy
     @AppStorage(Prefs.showSuggestions, store: Prefs.store) private var showSuggestions = true
+    /// Watched here so the menus and the menu bar item follow it.
+    @ObservedObject private var store = AppDelegate.store
 
     var body: some Scene {
-        let store = delegate.store
         Window("Dock Buddy", id: "main") {
             ContentView()
-                .environment(store)
+                .environmentObject(store)
                 .frame(minWidth: 860, minHeight: 600)
         }
         .defaultSize(width: 1180, height: 760)   // room for a Dock preview with big icons
@@ -25,21 +26,21 @@ struct DockBuddyApp: App {
             // Add Apps is open, the folder it adds to stays as it is.
             let editing = store.windowOpen && !store.onboarding && !store.addingApps
             CommandGroup(replacing: .newItem) {
-                Button("New Folder") { withAnimation(.snappy) { _ = store.newFolder() } }
+                Button("New Folder") { withAnimation(.brisk) { _ = store.newFolder() } }
                     .keyboardShortcut("n")
                     .disabled(!editing)
                 Button("Tidy Up Dock") {
-                    withAnimation(.snappy) { store.tidyUp() }
+                    withAnimation(.brisk) { store.tidyUp() }
                     Feedback.made.play()
                 }
                 .disabled(!editing || !showSuggestions || store.suggestions.isEmpty)
-                Button("Show Hidden Suggestions") { withAnimation(.snappy) { store.showHiddenSuggestions() } }
+                Button("Show Hidden Suggestions") { withAnimation(.brisk) { store.showHiddenSuggestions() } }
                     .disabled(store.onboarding || !store.hasHiddenSuggestions)
                 Button("Add Apps…") { store.addingApps = true }
                     .keyboardShortcut("a", modifiers: [.command, .shift])
                     .disabled(!editing || store.selection == nil)
                 Divider()
-                Button("Delete Folder") { withAnimation(.snappy) { store.delete(store.selection) } }
+                Button("Delete Folder") { withAnimation(.brisk) { store.delete(store.selection) } }
                     .disabled(!editing || store.selection == nil)
             }
             // Beside Show Sidebar: suggestions are part of what the sidebar shows.
@@ -51,7 +52,7 @@ struct DockBuddyApp: App {
                 Button("Apply to Dock") { store.apply() }
                     .keyboardShortcut("s")
                     .disabled(store.onboarding || !store.hasChanges)
-                Button("Revert Changes") { withAnimation(.snappy) { store.revert() } }
+                Button("Revert Changes") { withAnimation(.brisk) { store.revert() } }
                     .disabled(store.onboarding || !store.hasChanges || store.addingApps)
                 Divider()
                 Button("Restore Previous Dock") {
@@ -69,7 +70,7 @@ struct DockBuddyApp: App {
 
         Settings {
             SettingsView()
-                .environment(store)
+                .environmentObject(store)
         }
 
         // In the menu bar while a folder is shown there. Dragging the icon out of the
@@ -88,7 +89,7 @@ struct DockBuddyApp: App {
             })
         ) {
             Launcher()
-                .environment(store)
+                .environmentObject(store)
                 .environment(\.iconPixels, 128)
         } label: {
             menuBarIcon.image
@@ -102,17 +103,25 @@ struct DockBuddyApp: App {
 /// The window takes each pane's height and its title follows the pane.
 struct SettingsView: View {
     var body: some View {
-        TabView {
-            Tab("General", systemImage: "gearshape") { GeneralSettings() }
-            Tab("Folders", systemImage: "folder") { FolderSettings() }
-            Tab("Menu Bar", systemImage: "menubar.rectangle") { MenuBarSettings() }
+        if #available(macOS 15, *) {
+            TabView {
+                Tab("General", systemImage: "gearshape") { GeneralSettings() }
+                Tab("Folders", systemImage: "folder") { FolderSettings() }
+                Tab("Menu Bar", systemImage: "menubar.rectangle") { MenuBarSettings() }
+            }
+        } else {
+            TabView {
+                GeneralSettings().tabItem { Label("General", systemImage: "gearshape") }
+                FolderSettings().tabItem { Label("Folders", systemImage: "folder") }
+                MenuBarSettings().tabItem { Label("Menu Bar", systemImage: "menubar.rectangle") }
+            }
         }
     }
 }
 
 /// How changes reach your Dock, sounds, the Dock preview, and (by edition) the helper or updates.
 private struct GeneralSettings: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @AppStorage(Prefs.autoApply, store: Prefs.store) private var autoApply = true
     @AppStorage(Prefs.sounds, store: Prefs.store) private var playSounds = true
     @AppStorage(Prefs.dockBackground, store: Prefs.store) private var dockBackground = DockBackground.automatic
@@ -156,13 +165,13 @@ private struct GeneralSettings: View {
             #endif
         }
         .settingsPane()
-        .onChange(of: autoApply) { store.scheduleApply() }   // turning it on applies what's waiting
+        .onChanged(of: autoApply) { store.scheduleApply() }   // turning it on applies what's waiting
     }
 }
 
 /// The look new folders start with, and the suggestions you've hidden.
 private struct FolderSettings: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @State private var newLook = Prefs.newFolderLook
     @AppStorage(Prefs.showSuggestions, store: Prefs.store) private var showSuggestions = true
 
@@ -175,7 +184,7 @@ private struct FolderSettings: View {
                     LookRow(look: $newLook, apps: sampleApps)
                 }
                 Button("Use for All Folders") {
-                    withAnimation(.snappy) { store.useLookForAll(newLook) }
+                    withAnimation(.brisk) { store.useLookForAll(newLook) }
                 }
                 .disabled(store.folders.isEmpty || store.folders.allSatisfy { $0.look == newLook })
                 .accessibilityIdentifier("settings-look-all")
@@ -191,7 +200,7 @@ private struct FolderSettings: View {
                 Toggle("Show suggestions", isOn: $showSuggestions)
                     .accessibilityIdentifier("settings-suggestions")
                 Button("Show Hidden Suggestions") {
-                    withAnimation(.snappy) { store.showHiddenSuggestions() }
+                    withAnimation(.brisk) { store.showHiddenSuggestions() }
                 }
                 .disabled(!showSuggestions || !store.hasHiddenSuggestions)
                 .accessibilityIdentifier("settings-show-suggestions")
@@ -203,7 +212,7 @@ private struct FolderSettings: View {
             }
         }
         .settingsPane()
-        .onChange(of: newLook) { Prefs.newFolderLook = newLook }
+        .onChanged(of: newLook) { Prefs.newFolderLook = newLook }
     }
 
     /// Something to show in the look's swatches: your first folder's apps, or a few everyone has.
@@ -215,7 +224,7 @@ private struct FolderSettings: View {
 
 /// Your folders in the menu bar: all in or out, the icon, the size of the apps, and login.
 private struct MenuBarSettings: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @AppStorage(Prefs.menuBarIcon, store: Prefs.store) private var menuBarIcon = MenuBarIcon.buddy
     @AppStorage(Prefs.launcherSize, store: Prefs.store) private var launcherSize = LauncherSize.medium
     @State private var openAtLogin = LoginItem.isOn
@@ -226,7 +235,7 @@ private struct MenuBarSettings: View {
             Section {
                 Toggle("Show folders in the menu bar", isOn: Binding(  // copy-lint: ignore caps - macOS settings rows use sentence case, as System Settings does
                     get: { store.folders.contains(where: \.inMenuBar) },
-                    set: { on in withAnimation(.snappy) { store.showAllInMenuBar(on) } }))
+                    set: { on in withAnimation(.brisk) { store.showAllInMenuBar(on) } }))
                     .disabled(store.folders.isEmpty)
                     .accessibilityIdentifier("settings-menu-bar")
                 Picker("Icon", selection: $menuBarIcon) {
@@ -254,7 +263,7 @@ private struct MenuBarSettings: View {
             }
         }
         .settingsPane()
-        .onChange(of: openAtLogin) {
+        .onChanged(of: openAtLogin) {
             guard openAtLogin != LoginItem.isOn else { return }
             loginProblem = LoginItem.set(openAtLogin)
             openAtLogin = LoginItem.isOn
@@ -317,7 +326,9 @@ enum LoginItem {
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    let store = Store(canAutoApply: true)
+    /// The app's one store, made before the first window. The app's menus watch it too.
+    static let store = Store(canAutoApply: true)
+    var store: Store { Self.store }
     /// Set when macOS started Dock Buddy to open an app from a Dock folder: no window then.
     private var startedToOpenApps = false
     private var launched = false
@@ -467,7 +478,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func returnToDock() {
         guard NSApp.activationPolicy() != .regular else { return }
         NSApp.setActivationPolicy(.regular)
-        NSApp.activate()
+        NSApp.activateNow()
     }
 
     /// True when macOS started the app as a login item.

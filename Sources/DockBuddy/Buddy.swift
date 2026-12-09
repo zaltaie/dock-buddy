@@ -16,10 +16,10 @@ struct Buddy: View {
     @State private var blinking = false
     @State private var hops = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.appearsActive) private var appearsActive
+    @Environment(\.controlActiveState) private var activeState
     /// Not under Reduce Motion, and not in a window you aren't using: with Dock Buddy in the
     /// background the loop isn't running at all, so it never wakes the Mac to blink unseen.
-    private var blinks: Bool { appearsActive && !reduceMotion }
+    private var blinks: Bool { activeState != .inactive && !reduceMotion }
 
     var body: some View {
         let u = size / 1024   // the icon's 1024-point grid
@@ -36,13 +36,11 @@ struct Buddy: View {
             eye(x: 576, u: u)
         }
         .frame(width: size, height: size, alignment: .topLeading)
-        .phaseAnimator([0.0, -1.0, 0.0], trigger: hops) { content, lift in
-            content.offset(y: lift * 70 * u)
-        } animation: { _ in .snappy(duration: 0.16) }
+        .hops(on: hops, height: 70 * u)
         .contentShape(Rectangle())
         .onTapGesture { hop() } // design-lint: ignore tap-gesture - a toy; the hop is the feedback and nothing depends on it
-        .onChange(of: mood) { if mood == .happy { hop() } }
-        .onChange(of: nudge) { hop() }
+        .onChanged(of: mood) { if mood == .happy { hop() } }
+        .onChanged(of: nudge) { hop() }
         .task {
             guard greets else { return }
             try? await Task.sleep(for: .milliseconds(320))
@@ -77,7 +75,7 @@ struct Buddy: View {
         }
         .frame(width: 80 * u, height: 156 * u)
         .offset(x: x * u + look.width, y: 520 * u + look.height)
-        .animation(.snappy(duration: 0.18), value: gaze)
+        .animation(.brisk(duration: 0.18), value: gaze)
     }
 
     private func hop() {
@@ -100,10 +98,10 @@ struct Buddy: View {
 /// Points Buddy's eyes at the pointer anywhere in `space`. A class the page writes as the
 /// pointer moves (`tracksPointer`): only the view that reads it (`WatchingBuddy`) redraws,
 /// not the whole page under it, many times a second.
-@MainActor @Observable
-final class Gaze {
-    var pointer: CGPoint?
-    var center: CGPoint = .zero
+@MainActor
+final class Gaze: ObservableObject {
+    @Published var pointer: CGPoint?
+    @Published var center: CGPoint = .zero
 
     var direction: CGSize {
         guard let pointer else { return .zero }
@@ -117,7 +115,7 @@ final class Gaze {
 /// Buddy, its eyes on the pointer anywhere in the coordinate space named `space`. The pointer
 /// is read here, so this is all that redraws as it moves.
 struct WatchingBuddy: View {
-    let gaze: Gaze
+    @ObservedObject var gaze: Gaze
     let space: String
     var size: CGFloat
     var mood: Buddy.Mood = .calm
@@ -132,9 +130,9 @@ struct WatchingBuddy: View {
         Buddy(size: size, mood: mood, gaze: fixed ?? (gaze.pointer == nil ? resting : gaze.direction),
               greets: greets, nudge: nudge)
             .onGeometryChange(for: CGPoint.self) { proxy in
-                let frame = proxy.frame(in: .named(space))
+                let frame = proxy.frame(in: CoordinateSpace.named(space))
                 return CGPoint(x: frame.midX, y: frame.midY)
-            } action: { gaze.center = $0 }
+            } action: { if gaze.center != $0 { gaze.center = $0 } }
     }
 }
 
@@ -142,9 +140,10 @@ extension View {
     /// Tells `gaze` where the pointer is over this view, in a coordinate space named `space`.
     /// Writing it doesn't redraw this view; only a `WatchingBuddy` inside reads it.
     func tracksPointer(_ gaze: Gaze, in space: String) -> some View {
-        coordinateSpace(.named(space))
-            .onContinuousHover(coordinateSpace: .named(space)) { phase in
-                if case .active(let point) = phase { gaze.pointer = point } else { gaze.pointer = nil }
+        coordinateSpace(name: space)
+            .onContinuousHover(coordinateSpace: CoordinateSpace.named(space)) { phase in
+                let point: CGPoint? = if case .active(let p) = phase { p } else { nil }
+                if gaze.pointer != point { gaze.pointer = point }
             }
     }
 }

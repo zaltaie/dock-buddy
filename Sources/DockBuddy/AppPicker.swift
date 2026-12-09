@@ -66,10 +66,10 @@ struct AppPicker: View {
 
     /// Ticks or unticks the highlighted row, so the list works without a pointer: Tab to the
     /// list, the arrow keys to an app, then Space.
-    private func tickHighlighted(among rows: [Row]) -> KeyPress.Result {
-        guard let row = rows.first(where: { $0.url == highlighted }), !existing.contains(row.key) else { return .ignored }
+    private func tickHighlighted(among rows: [Row]) -> Bool {
+        guard let row = rows.first(where: { $0.url == highlighted }), !existing.contains(row.key) else { return false }
         chosen[row.key] = chosen[row.key] == nil ? row.url : nil
-        return .handled
+        return true
     }
 
     var body: some View {
@@ -95,7 +95,7 @@ struct AppPicker: View {
                 }
             }
             .listStyle(.bordered)
-            .onKeyPress(.space) { tickHighlighted(among: offered + rest) }
+            .onKey(.space) { tickHighlighted(among: offered + rest) }
             .overlay { if apps.isEmpty && offered.isEmpty { ProgressView() } }
             HStack {
                 Text(chosen.isEmpty ? " " : moving == 0 ? "\(chosen.count) selected" : "\(chosen.count) selected, \(moving) from other folders")

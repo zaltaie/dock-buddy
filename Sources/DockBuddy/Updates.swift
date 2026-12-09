@@ -54,7 +54,7 @@ struct UpdateSettings: View {
         Section {
             Toggle("Check for updates automatically", isOn: $automatic) // copy-lint: ignore caps - macOS settings rows use sentence case, as System Settings does
                 .accessibilityIdentifier("settings-updates")
-                .onChange(of: automatic) { Updates.updater.automaticallyChecksForUpdates = automatic }
+                .onChanged(of: automatic) { Updates.updater.automaticallyChecksForUpdates = automatic }
             Button("Check Now") { Updates.controller.checkForUpdates(nil) }
                 .accessibilityIdentifier("settings-check-now")
                 .onAppear { Updates.start() }

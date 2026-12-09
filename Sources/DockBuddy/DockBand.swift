@@ -7,7 +7,7 @@ import SwiftUI
 /// bounces when it changes. It's also a drop target: drop an app on an app to make a folder,
 /// on a folder to add it, or anywhere else to take it out of its folder.
 struct DockBand: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.colorScheme) private var windowScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage(Prefs.dockBackground, store: Prefs.store) private var background = DockBackground.automatic
@@ -35,7 +35,7 @@ struct DockBand: View {
             .environment(\.colorScheme, scheme)
             .contentShape(Rectangle())
             .contextMenu { DockBackgroundPicker() }   // on the band itself; apps and folders keep their own menus
-            .animation(.snappy(duration: 0.2), value: scheme)
+            .animation(.brisk(duration: 0.2), value: scheme)
         }
     }
 
@@ -52,7 +52,7 @@ struct DockBand: View {
         let size = min(80, max(smallest, fit)).rounded(.down)
         let ids = preview.apps.map(\.id) + preview.others.map(\.id)
 
-        let dock = GlassEffectContainer(spacing: 8) {
+        let dock = GlassGroup(spacing: 8) {
             HStack(alignment: .bottom, spacing: (size * 0.1).rounded()) {
                 DockIcon(url: IconCache.finder, label: "Finder", size: size)
                     .dockHover("Finder", size: size)
@@ -69,13 +69,13 @@ struct DockBand: View {
             .padding(.horizontal, 12)
             .padding(.top, 8)
             .padding(.bottom, 16)   // room for the dot under the folder you're editing
-            .glassEffect(.regular, in: .rect(cornerRadius: size * 0.42 + 10))
-            .animation(reduceMotion ? .easeOut(duration: 0.2) : .snappy(duration: 0.25), value: ids)
+            .dockSurface(in: RoundedRectangle(cornerRadius: size * 0.42 + 10, style: .continuous))
+            .animation(reduceMotion ? .easeOut(duration: 0.2) : .brisk(duration: 0.25), value: ids)
             // An app dragged out of a folder onto the Dock (not onto an app or a folder,
             // which take it themselves) leaves the folder and comes back to the Dock.
             .dropDestination(for: URL.self) { urls, _ in
-                withAnimation(.snappy) { _ = store.takeOut(urls) }
-            }
+                withAnimation(.brisk) { store.takeOut(urls) }
+            } isTargeted: { _ in }
         }
         Group {
             // More icons than fit at their smallest: the Dock scrolls sideways, so none is cut off.
@@ -83,7 +83,7 @@ struct DockBand: View {
                 ScrollView(.horizontal) {
                     dock.frame(minWidth: room)   // centred, the moment it does fit
                 }
-                .scrollClipDisabled()   // an icon's name shows above the Dock
+                .unclippedScroll()   // an icon's name shows above the Dock
                 .frame(maxWidth: room)   // its last icon stops short of the background button
             } else {
                 dock
@@ -142,8 +142,7 @@ struct DockBackgroundMenu: View {
         }
         .menuStyle(.button)
         .menuIndicator(.hidden)
-        .buttonStyle(.glass)
-        .buttonBorderShape(.circle)
+        .roundGlassButton()
         .fixedSize()
         .help("Background")
         .accessibilityLabel("Dock Preview Background")
@@ -169,14 +168,14 @@ private struct DockHover: ViewModifier {
                         .fixedSize()
                         .padding(.horizontal, 8)
                         .padding(.vertical, 2)
-                        .background(.regularMaterial, in: .capsule)
+                        .background(.regularMaterial, in: Capsule())
                         .offset(y: -size * 0.12 - 28)
                         .transition(.opacity)
                         .allowsHitTesting(false)
                 }
             }
             .zIndex(hovering ? 1 : 0)
-            .onHover { over in withAnimation(.snappy(duration: 0.15)) { hovering = over } }
+            .onHover { over in withAnimation(.brisk(duration: 0.15)) { hovering = over } }
     }
 }
 
@@ -187,7 +186,7 @@ extension View {
 struct DockItem: View {
     let tile: DockTile
     let size: CGFloat
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var targeted = false
 
@@ -201,8 +200,8 @@ struct DockItem: View {
             }
         }
         // A drop target shrinks or grows to say so. Under Reduce Motion it still does, at once.
-        .animation(reduceMotion ? nil : .snappy(duration: 0.18), value: targeted)
-        .onChange(of: targeted) { if targeted { Feedback.lineUp.play() } }
+        .animation(reduceMotion ? nil : .brisk(duration: 0.18), value: targeted)
+        .onChanged(of: targeted) { if targeted { Feedback.lineUp.play() } }
         .transition(reduceMotion ? .opacity : .scale(scale: 0.4).combined(with: .opacity))
     }
 
@@ -221,19 +220,19 @@ struct DockItem: View {
                 .dockHover(tile.label, size: size)
                 .draggable(url)
                 .dropDestination(for: URL.self) { urls, _ in
-                    let made = withAnimation(.snappy) { store.drop(urls, onApp: url) }
+                    let made = withAnimation(.brisk) { store.drop(urls, onApp: url) }
                     if made { Feedback.made.play() }
                     return made
                 } isTargeted: { targeted = $0 }
                 .contextMenu {
                     Button("New Folder with “\(tile.label)”") {
-                        withAnimation(.snappy) { _ = store.newFolder(apps: [url], name: AppGroups.folderName(url)) }
+                        withAnimation(.brisk) { _ = store.newFolder(apps: [url], name: AppGroups.folderName(url)) }
                     }
                     if !store.folders.isEmpty {
                         Menu("Add to Folder") {
                             let current = store.folder(holding: AppKey.of(url))?.id
                             ForEach(store.folders) { folder in
-                                Button(folder.displayName) { withAnimation(.snappy) { _ = store.add([url], to: folder.id) } }
+                                Button(folder.displayName) { withAnimation(.brisk) { _ = store.add([url], to: folder.id) } }
                                     .disabled(folder.id == current)   // already there
                             }
                         }
@@ -252,9 +251,7 @@ struct DockItem: View {
             .scaleEffect(targeted ? 1.18 : 1)
             .buttonStyle(.press)   // a Dock icon: rises on hover, darkens while pressed, grows as a drop target
             // It hops when you change it, so you see where your change landed.
-            .phaseAnimator([0.0, -1.0, 0.0], trigger: reduceMotion ? nil : Landing(folder)) { content, lift in
-                content.offset(y: lift * size * 0.25)
-            } animation: { _ in .snappy(duration: 0.16) }
+            .hops(on: reduceMotion ? nil : Landing(folder), height: size * 0.25)
             .overlay(alignment: .bottom) {
                 // The Dock's own dot, under the folder you're editing. The welcome edits none.
                 if store.selection == folder.id && !store.onboarding {
@@ -266,7 +263,7 @@ struct DockItem: View {
             .accessibilityLabel(folder.displayName)
             .accessibilityAddTraits(store.selection == folder.id ? .isSelected : [])
             .dropDestination(for: URL.self) { urls, _ in
-                withAnimation(.snappy) { store.add(urls, to: folder.id) }
+                withAnimation(.brisk) { store.add(urls, to: folder.id) }
             } isTargeted: { targeted = $0 }
             .contextMenu { FolderMenu(id: folder.id) }
         } else {

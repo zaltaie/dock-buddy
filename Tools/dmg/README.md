@@ -1,6 +1,6 @@
 # The DMG window
 
-What people see when they open `Dock-Buddy.dmg`: one orange window, Dock Buddy on the left, Applications on the right, an arrow between them and "Drag Dock Buddy to Applications" above. `./build.sh --dmg` makes it; to pack any build by hand:
+What people see when they open `Dock-Buddy.dmg` or `Dock-Buddy-Intel.dmg`: one orange window, Dock Buddy on the left, Applications on the right, an arrow between them and "Drag Dock Buddy to Applications" above. `./build.sh --dmg` makes it; to pack any build by hand:
 
 ```sh
 Tools/dmg/make-dmg.sh "build/Dock Buddy.app" build/Dock-Buddy-test.dmg

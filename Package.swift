@@ -3,7 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "DockBuddy",
-    platforms: [.macOS(.v26)],
+    platforms: [.macOS(.v13)],
     targets: [
         .executableTarget(
             name: "DockBuddy",
