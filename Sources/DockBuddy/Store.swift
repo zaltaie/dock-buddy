@@ -821,12 +821,6 @@ final class Store {
         switch way {
         case .byKind:
             picks = byKind(loose)
-        case .fewer:
-            picks = Tidy.families.compactMap { family in
-                let apps = loose.filter { AppGroups.group(of: $0).map(family.groups.contains) ?? false }
-                let folder = folders.first { AppGroup.fold($0.name) == AppGroup.fold(family.name) }
-                return offer(family.name, apps, into: folder, group: family.name)
-            }
         case .favorites:
             // The apps you open most stay in the Dock (Spotlight's use count; your Dock's
             // order when there's none), and the rest go into folders by kind.

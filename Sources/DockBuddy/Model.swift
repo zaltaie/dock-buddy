@@ -213,44 +213,20 @@ struct FolderMeta: Codable {
     }
 }
 
-/// The three ways the welcome offers to tidy your Dock, each made only from apps in it.
+/// The two ways the welcome sorts your Dock, each made only from apps in it. Favorites first:
+/// it is how the welcome starts.
 enum Tidy: String, CaseIterable, Identifiable, Sendable {
-    case byKind, fewer, favorites
+    case favorites, byKind
     var id: String { rawValue }
 
-    /// How many of your most-used apps Keep Favorites leaves in the Dock.
+    /// How many of your most-used apps stay in the Dock.
     static let favoriteCount = 6
 
-    /// Fewer Folders: three broad folders. Each name is one a folder of its kind already
-    /// answers to (`AppGroup.aliases`), so later suggestions still find it. Browsers stay out.
-    static let families: [(name: String, groups: Set<AppGroup>)] = [
-        ("Work", [.productivity, .social, .developer, .finance, .education]),
-        ("Media", [.entertainment, .creativity, .reading, .games, .lifestyle, .health, .travel]),
-        ("Utilities", [.utilities]),
-    ]
-
-    var title: String {
-        switch self {
-        case .byKind: "By Kind"
-        case .fewer: "Fewer Folders"
-        case .favorites: "Keep Favorites"
-        }
-    }
-
-    var detail: String {
-        switch self {
-        case .byKind: "A folder for each kind of app."
-        case .fewer: "Three big folders: Work, Media and Utilities."
-        case .favorites: "Your \(Self.favoriteCount) most-used apps stay out. The rest go into folders."
-        }
-    }
-
-    /// Buddy's line once you've picked it.
+    /// Buddy's line for it.
     var bubble: String {
         switch self {
+        case .favorites: "I left your \(Tidy.favoriteCount) most-used apps out."
         case .byKind: "I sorted your apps by kind."
-        case .fewer: "Three big folders, coming up."
-        case .favorites: "Your favorites stay out."
         }
     }
 }

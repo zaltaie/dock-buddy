@@ -653,7 +653,7 @@ struct EditingTests {
     }
 }
 
-/// The welcome's three ways to tidy, on the made-up Dock: 12 apps and a space.
+/// The welcome's two ways to tidy, on the made-up Dock: 12 apps and a space.
 @MainActor
 struct TidyTests {
     private func app(_ name: String) -> URL { URL(fileURLWithPath: "/System/Applications/\(name).app") }
@@ -668,9 +668,9 @@ struct TidyTests {
         for way in Tidy.allCases {
             let picks = store.tidy(way)
             let keys = picks.flatMap(\.apps).map(AppKey.of)
-            #expect(!picks.isEmpty, "\(way.title) makes a folder")
-            #expect(keys.allSatisfy(dock.contains), "\(way.title) only uses Dock apps")
-            #expect(keys.count == Set(keys).count, "\(way.title) puts no app in two folders")
+            #expect(!picks.isEmpty, "\(way.rawValue) makes a folder")
+            #expect(keys.allSatisfy(dock.contains), "\(way.rawValue) only uses Dock apps")
+            #expect(keys.count == Set(keys).count, "\(way.rawValue) puts no app in two folders")
             #expect(picks.allSatisfy { $0.apps.count >= 2 && $0.into == nil })
         }
     }
@@ -681,14 +681,6 @@ struct TidyTests {
         #expect(names(picks) == ["Productivity": ["Notes", "Calendar", "Reminders", "Freeform"],
                                  "Social": ["Messages", "FaceTime", "Mail", "Contacts"]])
         #expect(store.dockIconCount(after: picks) == 6)   // 12 − 8 apps + 2 folders
-    }
-
-    @Test func fewerFoldersMakesBroadOnes() {
-        let store = Store.sample()
-        let picks = store.tidy(.fewer)
-        #expect(names(picks) == ["Work": ["Notes", "Messages", "Calendar", "FaceTime", "Reminders", "Mail", "Contacts", "Freeform"],
-                                 "Media": ["Maps", "Music", "Photos", "Books"]])
-        #expect(store.dockIconCount(after: picks) == 2)
     }
 
     @Test func keepFavoritesLeavesYourMostUsedApps() {

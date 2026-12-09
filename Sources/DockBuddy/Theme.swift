@@ -8,9 +8,9 @@ import SwiftUI
 // ink3, for marks that aren't words (an empty radio, an idle page dot), is 3:1 or more.
 
 extension Color {
-    /// The welcome's page: a soft grey in light mode, so white things (Buddy, its bubble, the
-    /// cards) stand out from it instead of melting into it.
-    static let welcomePage = adaptive(light: 0xF5F5F7, dark: 0x1C1C1E)
+    /// The welcome's page: white in light mode, as Apple's own welcome windows are. The white
+    /// things on it (Buddy, its bubble) keep their hairline and shadow.
+    static let welcomePage = adaptive(light: 0xFFFFFF, dark: 0x1C1C1E)
     /// A card or bubble on that page.
     static let welcomeCard = adaptive(light: 0xFFFFFF, dark: 0x2C2C2E)
     /// The hairline round a card, firmer with Increase Contrast.
@@ -26,8 +26,6 @@ extension Color {
     static let ink2 = adaptive(light: 0x5C5C61, dark: 0xA1A1A6, lightHigh: 0x3A3A3C, darkHigh: 0xD1D1D6)
     /// Marks that aren't words: an empty radio, an idle page dot.
     static let ink3 = adaptive(light: 0x808085, dark: 0x7C7C81, lightHigh: 0x5C5C61, darkHigh: 0xAEAEB2)
-    /// The small Docks on the ways to tidy: the surface behind the Dock preview, a step deeper.
-    static let miniDock = adaptive(light: 0xECECEF, dark: 0x1C1C1E)
 
     /// One colour for light and dark, and for each with Increase Contrast.
     static func adaptive(light: UInt32, dark: UInt32, lightHigh: UInt32? = nil, darkHigh: UInt32? = nil) -> Color {
@@ -63,8 +61,6 @@ extension Font {
     static let welcomeBubble = Font.system(size: 15, weight: .semibold)
     static let welcomeRowTitle = Font.system(size: 15, weight: .semibold)
     static let welcomeRowDetail = Font.system(size: 13)
-    static let welcomeCount = Font.system(size: 28, weight: .heavy)
-    static let welcomeRadio = Font.system(size: 22)
     static let welcomeIcon = Font.system(size: 18, weight: .semibold)
 }
 

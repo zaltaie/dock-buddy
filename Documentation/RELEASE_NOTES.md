@@ -1,8 +1,4 @@
-- A new welcome: see your Dock tidied three ways, pick the folders to keep, choose a look, then click Apply.
-- Keep Favorites leaves the apps you open most in your Dock.
-- File → Restore Previous Dock puts your icons back and keeps every app in reach.
-- Delete or rename a folder in Finder and your Dock follows. A deleted folder's apps go back to the Dock.
-- Two copies of one app, such as a beta next to the release, each keep their icon.
-- VoiceOver can choose a way to tidy and turn folders on and off in the welcome.
-- The menu bar panel uses less memory.
-- Fixed: blank folder icons after quitting, an empty New Folder left behind, and a Dock that couldn't be read being treated as an empty one.
+- A simpler welcome: your most-used apps stay in your Dock and the rest are sorted into folders by kind.
+- Click a folder to leave it out, or turn off Keep most-used apps in the Dock to sort every app.
+- The welcome is white in light mode, and its numbers match its titles.
+- Dock Buddy is now open source under the GPL-3.0.

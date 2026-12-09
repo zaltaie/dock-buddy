@@ -15,7 +15,7 @@ From a private project to a public Mac app. Tick each box in order; the later on
 
 - [ ] **Back up the update key** to your password manager (`RELEASING.md` → The update key). Lose it and no one gets updates.
 - [ ] **Try the download on another Mac**, or in a new user account on this one (System Settings → Users & Groups). Download from the website, open the DMG, drag to Applications, open, Continue, Apply. A first-time user's experience is the launch.
-- [ ] **Pick a license** (see "License" below), add it as `LICENSE`, and say so in the README.
+- [x] **License** (December 8, 2026): GPL-3.0, in `LICENSE`, named in the README and on the website.
 - [ ] **Set the repo's social preview**: GitHub → the repo → Settings → Social preview → upload `docs/og.png`. Links to the repo then show the picture.
 - [x] **A screen recording** (December 8, 2026): a 35-second cut for Reddit and a setup video on the release page (`Dock-Buddy-Setup.mp4`), with a short loop at the top of the README. Recorded in test mode, so they show Apple's apps, not yours.
 
@@ -46,8 +46,4 @@ Post on one day, in the morning US Pacific time, and stay around to answer for t
 
 ## License
 
-With no license, the code is visible but nobody may reuse it. Pick one before announcing:
-
-- **GPL-3.0**: anyone may read, change and share it, but changed versions must stay open under the GPL. That stops a closed copy being sold on the App Store, while you, as the owner, can still sell your own. Used by Ice, AltTab and IINA.
-- **MIT**: anyone may do anything with it, including selling a copy. Simplest and most popular, but a paid store edition then competes with free rebuilds. Used by Maccy, Rectangle and Stats.
-- **Source available**, such as PolyForm Noncommercial: readable, not open source. Fine for showing your work; Hacker News and r/macapps will notice.
+GPL-3.0, chosen December 8, 2026. Anyone may read, change and share Dock Buddy, and changed versions must stay open under the GPL. That stops a closed copy being sold on the App Store, while you, as the owner, can still sell your own. Ice, AltTab and IINA use it. If someone sends code, ask whether you may also ship it in the Mac App Store edition before you merge it: the GPL alone doesn't fit Apple's store terms.

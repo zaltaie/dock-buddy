@@ -275,3 +275,18 @@ The owner: "Get this production-ready. Test it thoroughly and identify and fix a
 - **Version 1.1 (2).**
 - Tests: `SafetyTests` (10), `keepFavoritesLeavesYourMostUsedApps` (the early case). 71 in all.
 - **Still open:** the license (the owner's choice; `LAUNCH.md` → License). Known and left: the miniature Dock in a tidy row runs past its edge beyond about 40 icons; a few animations ignore Reduce Motion; app cells in a folder can't take keyboard focus; the helper has no timeout.
+
+## 2026-12-08: A four-page welcome that keeps your favorites, a white page, GPL-3.0
+
+The owner: "make the background more white, and lightmode, imporve onboarding to be simpler so users unerstand and have customizaibility. no one wants all folders, make the font consistnt, make it similar to apple". Asked three questions, the owner chose: favorites stay; white for the videos and the welcome; GPL-3.0.
+
+- **Four pages, not five:** Welcome to Dock Buddy → Choose Your Folders → Pick a Look → Your Dock Is Ready. Choose How to Tidy is gone, and with it the rows, the miniature Docks and Fewer Folders (`Tidy` is now `favorites` and `byKind`). This replaces "three ways to tidy" from 2026-12-07.
+- **Nobody gets a Dock of only folders unless they ask.** The folders page opens with your 6 most-used apps left in the Dock and the rest sorted by kind, every folder ticked. Click a folder to leave it out. One switch, "Keep most-used apps in the Dock", sorts the favorites too. A folder you left out stays out when you flip the switch (`Onboarding.choose`). The switch shows only when it would change something.
+- **The welcome page is white in light mode** (`Color.welcomePage`, #FFFFFF; it was #F5F5F7). A Mac in dark mode still gets the dark page. The main window keeps its tint from the folder's look.
+- **One weight of type:** the big count is bold, as the titles are (it was heavy), and its digits sit at their natural widths so "15" doesn't read as "1 5".
+- **The switch is in sentence case,** as a settings row is; buttons stay in title case (`WORDS.md`).
+- **Videos:** a near-white backdrop (#F5F5F7), light windows and Inter for the captions (SF is licensed for Apple platforms' interfaces, not marketing). Orange stays as the accent.
+- **License: GPL-3.0** (`LICENSE`). Anyone may read, change and share Dock Buddy, and changed versions stay open. The owner holds the copyright and may still ship a Mac App Store edition. Code from other people comes in under the GPL only, which Apple's store terms don't fit, so a contribution needs its author's permission before it goes into the store edition.
+- **Version 1.2 (3).**
+- Checked in the test copy, through accessibility, light and dark: 30 icons to 15 with the switch on, 9 with it off; a folder left out stays out; Apply; Done opens the main window.
+- **Known and left:** the README's screenshots and the App Store set show the main window, which didn't change; a few animations ignore Reduce Motion; app cells in a folder can't take keyboard focus; the helper has no timeout.

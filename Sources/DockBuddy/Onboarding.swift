@@ -1,26 +1,25 @@
 import AppKit
 import SwiftUI
 
-/// First launch, five pages: what Dock Buddy does, three ways to tidy, the folders to keep,
-/// a look and Apply, then what changed and where things are. Every folder is made from apps
-/// already in your Dock.
+/// First launch, four pages: what Dock Buddy does, the folders to keep, a look and Apply, then
+/// what changed and where things are. Every folder is made from apps already in your Dock, and
+/// the apps you open most stay out of them unless you say otherwise.
 ///
 /// Buddy stays at the top and says one line per page; each page slides in under it; the
 /// buttons stay in one row at the bottom. Your Dock shows below only on the pages that change
-/// it: it rises as it is, then folds into folders the way you pick. Return goes on, Esc goes
+/// it: it rises as it is, then folds into the folders you keep. Return goes on, Esc goes
 /// back, and Not Now changes nothing. A double-click, or a key held down, takes one step.
 struct Onboarding: View {
     enum Step: Int, Comparable {
-        case welcome, helper, tidy, folders, look, done
+        case welcome, helper, folders, look, done
         static func < (a: Step, b: Step) -> Bool { a.rawValue < b.rawValue }
         /// The pages the dots count. The helper is the Mac App Store edition's detour.
-        static let dotted: [Step] = [.welcome, .tidy, .folders, .look, .done]
+        static let dotted: [Step] = [.welcome, .folders, .look, .done]
         /// The pages that change your Dock show it; the others leave the room to the words.
-        var showsDock: Bool { self == .tidy || self == .folders || self == .look }
+        var showsDock: Bool { self == .folders || self == .look }
         var back: Step? {
             switch self {
-            case .tidy: .welcome
-            case .folders: .tidy
+            case .folders: .welcome
             case .look: .folders
             default: nil
             }
@@ -38,10 +37,8 @@ struct Onboarding: View {
     @State private var heading = Heading()
     /// When the page on screen arrived (`takesInput`).
     @State private var arrived = ContinuousClock.now
-    @State private var way = Tidy.byKind
+    @State private var way = Tidy.favorites
     @State private var ways: [Tidy: [Suggestion]] = [:]
-    /// Your Dock's loose apps when the welcome began, before any preview put them in folders.
-    @State private var loose: [URL] = []
     @State private var chosen: Set<String> = []
     @State private var look = Prefs.newFolderLook
     @State private var before = 0
@@ -63,9 +60,12 @@ struct Onboarding: View {
     private var offered: [Suggestion] { ways[way] ?? [] }
     private var picks: [Suggestion] { offered.filter { chosen.contains($0.name) } }
     private var after: Int { store.dockIconCount(after: picks) }
+    /// Keeping your favorites out comes first: it's the way the page starts.
     private var available: [Tidy] { Tidy.allCases.filter { !(ways[$0] ?? []).isEmpty } }
-    /// Nothing in your Dock to sort: the tidy page asks you to make a folder yourself.
-    private var nothingToSort: Bool { step == .tidy && available.isEmpty }
+    /// Nothing in your Dock to sort: the folders page asks you to make a folder yourself.
+    private var nothingToSort: Bool { step == .folders && available.isEmpty }
+    /// The switch shows when it changes something: with few apps, both ways make the same folders.
+    private var offersFavorites: Bool { available.count == 2 && ways[.favorites] != ways[.byKind] }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -146,8 +146,7 @@ struct Onboarding: View {
         switch step {
         case .welcome: "Hi, I’m Buddy!"
         case .helper: nil
-        case .tidy: available.isEmpty ? "Nothing to sort yet." : "How should I tidy?"
-        case .folders: chosen.isEmpty ? "Nothing to tuck away." : way.bubble
+        case .folders: available.isEmpty ? "Nothing to sort yet." : chosen.isEmpty ? "Nothing to tuck away." : way.bubble
         case .look: "Now make them yours."
         case .done: "All tidy!"
         }
@@ -157,7 +156,6 @@ struct Onboarding: View {
         switch step {
         case .welcome: welcome
         case .helper: helper
-        case .tidy: tidy
         case .folders: folders
         case .look: lookPage
         case .done: done
@@ -205,13 +203,13 @@ struct Onboarding: View {
         .frame(maxWidth: .infinity)
     }
 
-    private var offersNotNow: Bool { step == .helper || step == .tidy || step == .folders || step == .look }
+    private var offersNotNow: Bool { step == .helper || step == .folders || step == .look }
 
     private var primaryTitle: String {
         switch step {
-        case .welcome, .folders: "Continue"
+        case .welcome: "Continue"
         case .helper: "Install Helper…"
-        case .tidy: available.isEmpty ? (applying ? "Applying…" : "Apply") : "Continue"
+        case .folders: available.isEmpty ? (applying ? "Applying…" : "Apply") : "Continue"
         case .look: applying ? "Applying…" : "Apply"
         case .done: "Done"
         }
@@ -221,8 +219,7 @@ struct Onboarding: View {
         switch step {
         case .welcome: "onboarding-start"
         case .helper: "onboarding-helper"
-        case .tidy: available.isEmpty ? "onboarding-apply" : "onboarding-continue"
-        case .folders: "onboarding-continue"
+        case .folders: available.isEmpty ? "onboarding-apply" : "onboarding-continue"
         case .look: "onboarding-apply"
         case .done: "onboarding-done"
         }
@@ -231,8 +228,7 @@ struct Onboarding: View {
     /// While Apply works the button stays blue and says "Applying…"; a second click does nothing.
     private var primaryDisabled: Bool {
         switch step {
-        case .tidy: available.isEmpty && (!store.hasChanges || cheering)
-        case .folders: chosen.isEmpty
+        case .folders: available.isEmpty ? !store.hasChanges || cheering : chosen.isEmpty
         case .look: picks.isEmpty || cheering
         default: false
         }
@@ -245,12 +241,11 @@ struct Onboarding: View {
             // The Mac App Store edition asks for its helper first: without it there's no Dock to show.
             if store.reachesDock { start() } else { go(.helper) }
         case .helper: if store.installHelper() { start() }
-        case .tidy:
+        case .folders:
             if available.isEmpty { applyPicks() } else {
                 draftIfNeeded()
-                go(.folders)
+                go(.look)
             }
-        case .folders: go(.look)
         case .look: applyPicks()
         case .done: close()
         }
@@ -317,53 +312,48 @@ struct Onboarding: View {
         }
     }
 
-    // MARK: 2. How to tidy
+    // MARK: 2. Folders
 
-    private var tidy: some View {
-        let empty = available.isEmpty
-        let icons = before == 1 ? "1 icon" : "\(before) icons"
-        return page(title: empty ? "Make Your First Folder" : "Choose How to Tidy",
-                    subtitle: empty ? "Drag one app onto another in your Dock below."
-                                    : "Your Dock has \(icons). Click a way to see it below.") {
-            if !empty {
-                VStack(spacing: 12) {
-                    ForEach(Array(available.enumerated()), id: \.element) { order, option in
-                        let folders = ways[option] ?? []
-                        TidyRow(way: option, apps: remaining(after: folders), folders: folders.map(\.apps), look: look,
-                                count: store.dockIconCount(after: folders), chosen: way == option) {
-                            choose(option)
-                        }
-                        .arrives(order)
-                    }
-                }
-                .frame(maxWidth: 760)
-            }
-        }
-    }
-
-    // MARK: 3. Folders
-
+    /// Your Dock, already sorted: the apps you open most stay where they are and the rest sit in
+    /// folders by kind. A click leaves a folder out; one switch puts the favorites in folders too.
     private var folders: some View {
-        page(title: "Choose Your Folders", subtitle: "Click a folder to leave it out. Its apps stay in your Dock.") {
-            VStack(spacing: 24) {
-                LazyVGrid(columns: Array(repeating: GridItem(.fixed(128), spacing: 16), count: min(max(offered.count, 1), 6)),
-                          spacing: 20) {
-                    ForEach(Array(offered.enumerated()), id: \.element.id) { order, suggestion in
-                        PickCard(suggestion: suggestion, look: look, chosen: chosen.contains(suggestion.name)) {
-                            withAnimation(Motion.choose) {
-                                if !chosen.insert(suggestion.name).inserted { chosen.remove(suggestion.name) }
+        let empty = available.isEmpty
+        return page(title: empty ? "Make Your First Folder" : "Choose Your Folders",
+                    subtitle: empty ? "Drag one app onto another in your Dock below."
+                                    : "Click a folder to leave it out. Its apps stay in your Dock.") {
+            if !empty {
+                VStack(spacing: 20) {
+                    LazyVGrid(columns: Array(repeating: GridItem(.fixed(128), spacing: 16), count: min(max(offered.count, 1), 6)),
+                              spacing: 20) {
+                        ForEach(Array(offered.enumerated()), id: \.element.id) { order, suggestion in
+                            PickCard(suggestion: suggestion, look: look, chosen: chosen.contains(suggestion.name)) {
+                                withAnimation(Motion.choose) {
+                                    if !chosen.insert(suggestion.name).inserted { chosen.remove(suggestion.name) }
+                                }
+                                redraft()
                             }
-                            redraft()
+                            .arrives(order)
                         }
-                        .arrives(order)
                     }
+                    if offersFavorites {
+                        // copy-lint: ignore caps - a switch row, in sentence case as System Settings writes them
+                        Toggle("Keep most-used apps in the Dock", isOn: Binding(
+                            get: { way == .favorites },
+                            set: { choose($0 ? .favorites : .byKind) }
+                        ))
+                        .toggleStyle(.switch)
+                        .controlSize(.small)
+                        .font(.welcomeRowDetail)
+                        .fixedSize()
+                        .accessibilityIdentifier("onboarding-favorites")
+                    }
+                    Tally(count: after, before: before, size: 34)
                 }
-                Tally(count: after, before: before, size: 34)
             }
         }
     }
 
-    // MARK: 4. Look, and Apply
+    // MARK: 3. Look, and Apply
 
     private var lookPage: some View {
         page(title: "Pick a Look", subtitle: "How your folders look in the Dock. Change it any time in Settings.") {
@@ -384,7 +374,7 @@ struct Onboarding: View {
         }
     }
 
-    // MARK: 5. Done
+    // MARK: 4. Done
 
     private var done: some View {
         page(title: "Your Dock Is Ready", subtitle: nil) {
@@ -420,12 +410,11 @@ struct Onboarding: View {
         }
     }
 
-    /// The ways to tidy are worked out once, from your Dock as it is; Back and Continue keep them.
-    /// Your Dock rises as it is, then folds into the first way: the change you're choosing, shown.
+    /// The folders are worked out once, from your Dock as it is; Back and Continue keep them.
+    /// Your Dock rises as it is, then folds into them: the change you're choosing, shown.
     private func start() {
         if ways.isEmpty {
             before = store.dockIconCount
-            loose = store.looseDockApps
             ways = Dictionary(uniqueKeysWithValues: Tidy.allCases.map { ($0, store.tidy($0)) })
             let first = available.first ?? .byKind
             way = first
@@ -440,7 +429,7 @@ struct Onboarding: View {
             go(.done)
             return
         }
-        go(.tidy)
+        go(.folders)
         glance = Task {
             if !reduceMotion { try? await Task.sleep(for: .milliseconds(650)) }
             // Not Now, Back, Continue or a closed window in that time: nothing is drafted after it.
@@ -458,10 +447,13 @@ struct Onboarding: View {
         glancing = false
     }
 
+    /// The switch: your favorites stay in the Dock, or go into folders with the rest. A folder
+    /// you left out stays left out.
     private func choose(_ option: Tidy) {
+        let leftOut = Set(offered.map(\.name)).subtracting(chosen)
         withAnimation(Motion.choose) {
             way = option
-            chosen = Set((ways[option] ?? []).map(\.name))
+            chosen = Set((ways[option] ?? []).map(\.name)).subtracting(leftOut)
         }
         redraft()
     }
@@ -476,12 +468,6 @@ struct Onboarding: View {
     /// already there are left alone, with anything you changed in the Dock yourself.
     private func draftIfNeeded() {
         if !drafted || !store.hasChanges { redraft() }
-    }
-
-    /// Your Dock as it is now, less the apps that would go into folders, plus those folders.
-    private func remaining(after folders: [Suggestion]) -> [URL] {
-        let filed = Set(folders.flatMap(\.apps).map(AppKey.of))
-        return loose.filter { !filed.contains(AppKey.of($0)) }
     }
 
     private func applyPicks() {
@@ -660,8 +646,7 @@ private struct Tally: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(count, format: .number)
-                .font(.system(size: size, weight: .heavy))
-                .monospacedDigit()
+                .font(.system(size: size, weight: .bold))   // the title's weight, so the page is one voice
                 .contentTransition(.numericText(value: Double(count)))
             let icons = count == 1 ? "icon" : "icons"
             Text(count < before ? "\(icons) in your Dock, down from \(before)" : "\(icons) in your Dock")
@@ -692,95 +677,6 @@ private struct PageDots: View {
 }
 
 // MARK: - Choosing
-
-/// One way to tidy, as a row: a radio, its name and what it does, a small picture of your Dock
-/// after it, and how many icons that leaves. The chosen one rings; the Dock below shows it in full.
-struct TidyRow: View {
-    let way: Tidy
-    let apps: [URL]
-    let folders: [[URL]]
-    let look: TileLook
-    let count: Int
-    let chosen: Bool
-    let choose: () -> Void
-    @State private var hovering = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
-        let icons = count == 1 ? "1 icon" : "\(count) icons"
-        Button(action: choose) {
-            HStack(spacing: 16) {
-                Image(systemName: chosen ? "checkmark.circle.fill" : "circle")
-                    .font(.welcomeRadio)
-                    .foregroundStyle(chosen ? Color.accentColor : Color.ink3)
-                    .contentTransition(.symbolEffect(.replace))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(way.title).font(.welcomeRowTitle)
-                    Text(way.detail)
-                        .font(.welcomeRowDetail)
-                        .foregroundStyle(Color.ink2)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .frame(width: 220, alignment: .leading)
-                MiniDock(apps: apps, folders: folders, look: look, width: 330)
-                    .frame(maxWidth: .infinity, alignment: .leading)   // one leading edge down the rows
-                VStack(spacing: 0) {
-                    Text(count, format: .number)
-                        .font(.welcomeCount)
-                        .monospacedDigit()
-                    Text(count == 1 ? "icon" : "icons")
-                        .font(.welcomeRowDetail)
-                        .foregroundStyle(Color.ink2)
-                }
-                .frame(width: 56)
-            }
-            .multilineTextAlignment(.leading)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
-            .background(Color.welcomeCard, in: shape)
-            .overlay(shape.strokeBorder(chosen ? Color.accentColor : Color.welcomeEdge, lineWidth: chosen ? 2 : 1))
-            .shadow(color: .black.opacity(chosen ? 0.1 : 0.04), radius: chosen ? 10 : 3, y: chosen ? 3 : 1)
-            .scaleEffect(hovering && !reduceMotion ? 1.01 : 1)
-            .contentShape(shape)
-        }
-        .buttonStyle(.press)   // lifts on hover, sinks while pressed, rings when chosen
-        .onHover { over in withAnimation(Motion.hover) { hovering = over } }
-        .animation(Motion.choose, value: chosen)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(way.title)
-        .accessibilityValue("\(way.detail) Leaves \(icons) in your Dock.")
-        .accessibilityAddTraits(chosen ? [.isButton, .isSelected] : .isButton)
-        // One element in place of the button's own, so it needs the button's press back:
-        // without it VoiceOver reads the row and can't choose it.
-        .accessibilityAction(.default, choose)
-        .accessibilityIdentifier("tidy-\(way.rawValue)")
-    }
-}
-
-/// Your Dock in miniature: the apps that stay, then the folders.
-private struct MiniDock: View {
-    let apps: [URL]
-    let folders: [[URL]]
-    let look: TileLook
-    let width: CGFloat
-
-    var body: some View {
-        let count = CGFloat(apps.count + folders.count)
-        let size = min(26, max(8, (width - 16) / (count * 1.15))).rounded(.down)
-        HStack(spacing: max(1, (size * 0.15).rounded())) {
-            ForEach(apps, id: \.self) { AppIcon(url: $0).frame(width: size, height: size) }
-            if !apps.isEmpty && !folders.isEmpty {
-                Rectangle().fill(Color.ink3.opacity(0.5)).frame(width: 1, height: size * 0.8)
-            }
-            ForEach(folders.indices, id: \.self) { FolderTileView(apps: folders[$0], look: look, size: size) }
-        }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 6)
-        .background(Color.miniDock, in: .rect(cornerRadius: size * 0.4 + 6, style: .continuous))
-        .accessibilityHidden(true)
-    }
-}
 
 /// A look to pick, shown on one of your own folders.
 private struct LookCard: View {
@@ -858,7 +754,9 @@ struct PickCard: View {
         .accessibilityLabel(suggestion.name)
         .accessibilityValue(chosen ? (suggestion.apps.count == 1 ? "1 app" : "\(suggestion.apps.count) apps") : "Left out")
         .accessibilityAddTraits(chosen ? [.isButton, .isSelected] : .isButton)
-        .accessibilityAction(.default, toggle)   // as on the rows above: the press, given back
+        // One element in place of the button's own, so it needs the button's press back:
+        // without it VoiceOver reads the card and can't turn it on or off.
+        .accessibilityAction(.default, toggle)
         .accessibilityIdentifier("pick-\(suggestion.name)")
     }
 }

@@ -6,13 +6,13 @@
 
 ### [Download for Mac](https://github.com/zaltaie/dock-buddy/releases/latest/download/Dock-Buddy.dmg)
 
-Free. macOS 26 or later, Apple silicon and Intel. Notarized by Apple. Collects no data.
+Free and open source. macOS 26 or later, Apple silicon and Intel. Notarized by Apple. Collects no data.
 
 ![A Dock of 30 apps becomes 9 icons: Dock Buddy sorts the apps into folders by kind, then you pick a look and click Apply](Documentation/media/demo.gif)
 
 ## What you get
 
-- **A tidy Dock in one click.** Dock Buddy sorts the apps already in your Dock by kind. Choose one of three ways to tidy, pick a look, click Apply.
+- **A tidy Dock in one click.** Dock Buddy sorts the apps already in your Dock into folders by kind and leaves your most-used apps out. Leave out any folder you like, pick a look, click Apply.
 - **Folders that open like an iPhone's.** Click one in the Dock and its apps open in a grid. The apps never move, so their updates keep working.
 - **Your folders in the menu bar.** Click Buddy from any app, or type a few letters and press Return.
 - **A look for every folder.** Glass, Paper, Graphite, five colors, or your own from a color pad.
@@ -26,7 +26,7 @@ Free. macOS 26 or later, Apple silicon and Intel. Notarized by Apple. Collects n
 
    <img src="Documentation/DMG-window.png" width="480" alt="The Dock Buddy disk's window: drag Dock Buddy to Applications">
 
-3. Open Dock Buddy, choose how to tidy, and click **Apply**.
+3. Open Dock Buddy, choose your folders, and click **Apply**.
 
 ## Make it yours
 
@@ -46,9 +46,9 @@ Every feature, with shortcuts: [the guide](Documentation/GUIDE.md).
 
 Delete each folder in Dock Buddy and its apps go back to your Dock. Then quit Dock Buddy and move it to the Trash.
 
-## Build it yourself
+## Open source
 
-Dock Buddy is written in Swift and SwiftUI, and all of it is here:
+Dock Buddy is free software under the [GPL-3.0](LICENSE). It is written in Swift and SwiftUI, and all of it is here:
 
 ```sh
 git clone https://github.com/zaltaie/dock-buddy.git

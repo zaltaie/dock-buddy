@@ -4,9 +4,11 @@
 T="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"   # Tools/video, with the built tools in work/
 REPO="$(cd "$T/../.." && pwd)"
 V=${DOCKBUDDY_VIDEO_DIR:-$HOME/.dockbuddy-video}    # the test copy and its sandboxes: a hidden folder at the top of home
-DISPLAY_ID=${DOCKBUDDY_VIDEO_DISPLAY:?set DOCKBUDDY_VIDEO_DISPLAY to the virtual display's ID (vdisplay16x9 prints it)}
-LEFT=${DOCKBUDDY_VIDEO_LEFT:--1920}                 # the virtual display's left edge, in global points
+# No apostrophes inside a ${...:?...} message: bash reads one as an open quote and swallows the lines after it.
+DISPLAY_ID=${DOCKBUDDY_VIDEO_DISPLAY:?set DOCKBUDDY_VIDEO_DISPLAY to the ID that vdisplay16x9 prints}
+LEFT=${DOCKBUDDY_VIDEO_LEFT:--1920}                 # left edge of the virtual display, in global points
 BIN="$V/Dock Buddy.app/Contents/MacOS/DockBuddy"
+[ -x "$BIN" ] || { echo "no test copy at $BIN" >&2; exit 1; }   # an empty pattern would make pkill -f match everything
 stamp() { perl -MTime::HiRes=time -e 'printf "%.3f", time'; }
 mark() { echo "$(stamp) $*" >> "$LOG"; }
 launch() { # sandbox appearance
