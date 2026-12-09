@@ -1,0 +1,7 @@
+{
+  "output": "work/demo.mp4",
+  "segments": [
+    { "type": "clip", "src": "work/a.mov", "in": 1.6, "out": 6.6, "transition": "cut" },
+    { "type": "clip", "src": "work/a.mov", "in": 29.2, "out": 37.3, "speed": 1.25 }
+  ]
+}

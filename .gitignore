@@ -3,3 +3,7 @@ build/
 DockBuddy.xcodeproj/
 .claude/worktrees/
 .wrangler/
+
+# What the video takes and renders make, and the caption font (Tools/video/README.md)
+Tools/video/work/
+Tools/video/fonts/

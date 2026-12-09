@@ -1,0 +1,79 @@
+{
+  "output": "work/reddit.mp4",
+  "segments": [
+    {
+      "type": "poster",
+      "dur": 2.3,
+      "title": "30 → {n}",
+      "count": {
+        "from": 30,
+        "to": 9,
+        "dur": 1.0,
+        "delay": 0.25
+      },
+      "sub": "icons in the Dock"
+    },
+    {
+      "type": "clip",
+      "src": "work/a.mov",
+      "in": 2.4,
+      "out": 6.6,
+      "caption": "It sorts your Dock into folders."
+    },
+    {
+      "type": "clip",
+      "src": "work/a.mov",
+      "in": 6.6,
+      "out": 14.8,
+      "speed": 1.6,
+      "caption": "Three ways to tidy."
+    },
+    {
+      "type": "clip",
+      "src": "work/a.mov",
+      "in": 25.2,
+      "out": 32.2,
+      "speed": 1.5,
+      "caption": "Pick a look."
+    },
+    {
+      "type": "clip",
+      "src": "work/a.mov",
+      "in": 32.2,
+      "out": 37.3,
+      "caption": "One click."
+    },
+    {
+      "type": "clip",
+      "src": "work/b.mov",
+      "in": 1.6,
+      "out": 12.2,
+      "speed": 1.7,
+      "caption": "Change anything later."
+    },
+    {
+      "type": "still",
+      "src": "work/menubar-open.png",
+      "dur": 3.2,
+      "cover_menubar": false,
+      "zoom": {
+        "rect": [
+          2250,
+          0,
+          1500,
+          1060
+        ],
+        "at": 0.4,
+        "dur": 0.6
+      },
+      "caption": "Your folders, in the menu bar too."
+    },
+    {
+      "type": "end",
+      "dur": 3.6,
+      "title": "Dock Buddy",
+      "line": "Free. Open source. No data collected.",
+      "url": "github.com/zaltaie/dock-buddy"
+    }
+  ]
+}
