@@ -46,4 +46,4 @@ Post on one day, in the morning US Pacific time, and stay around to answer for t
 
 ## License
 
-GPL-3.0, chosen December 8, 2026. Anyone may read, change and share Dock Buddy, and changed versions must stay open under the GPL. That stops a closed copy being sold on the App Store, while you, as the owner, can still sell your own. Ice, AltTab and IINA use it. If someone sends code, ask whether you may also ship it in the Mac App Store edition before you merge it: the GPL alone doesn't fit Apple's store terms.
+GPL-3.0, chosen December 8, 2026. Anyone may read, change and share Dock Buddy, and changed versions must stay open under the GPL. That stops a closed copy being sold on the App Store, while you, as the owner, can still sell your own. Ice, AltTab and IINA use it. `CONTRIBUTING.md` says a pull request also lets you ship the change in the Mac App Store edition, since the GPL alone doesn't fit Apple's store terms.

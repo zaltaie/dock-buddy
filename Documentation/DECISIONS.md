@@ -290,3 +290,13 @@ The owner: "make the background more white, and lightmode, imporve onboarding to
 - **Version 1.2 (3).**
 - Checked in the test copy, through accessibility, light and dark: 30 icons to 15 with the switch on, 9 with it off; a folder left out stays out; Apply; Done opens the main window.
 - **Known and left:** the README's screenshots and the App Store set show the main window, which didn't change; a few animations ignore Reduce Motion; app cells in a folder can't take keyboard focus; the helper has no timeout.
+
+## 2026-12-08: A GitHub page like IINA's
+
+The owner: "simplify github descipiton etc and naming to be more clearand simplle, follow inna and other opensource software for inspriation". IINA, Ice, Maccy, Rectangle and Stats were read for the pattern.
+
+- **Description:** "iPhone-style folders for your Mac's Dock." One line, as theirs are ("The modern video player for macOS."). Topics: what the app is and does, not what it is built with (Sparkle is gone from them).
+- **README:** the icon, the name and the one line centred, then Download · Website · Guide · Releases, one line of facts, the loop. Then Features (plain bullets), Install, Build, Contributing, License. The long "Make it yours" list moved out; the guide has it.
+- **Pictures in one folder with plain names:** `Documentation/media/` holds `icon.png`, `demo.gif`, `install.png`, `window-light.png`, `window-dark.png`.
+- **CONTRIBUTING.md:** how to report and send a change, and that a pull request may also ship in the Mac App Store edition (the GPL alone doesn't fit the store's terms).
+- **Left as is:** the app's name, the repo's name (`dock-buddy`, matching it) and the release names ("Dock Buddy 1.2"), already plain. `docs/` stays beside `Documentation/` because GitHub Pages serves the old site's forwarding pages from it.

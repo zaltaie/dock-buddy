@@ -1,56 +1,48 @@
-<img src="Documentation/AppIcon.png" width="96" alt="Dock Buddy icon">
+<p align="center">
+  <img src="Documentation/media/icon.png" width="160" alt="Dock Buddy icon">
+</p>
 
-# Dock Buddy
+<h1 align="center">Dock Buddy</h1>
 
-**iPhone-style folders for your Mac's Dock.** One click sorts your apps into folders, and your Dock gets its room back.
+<p align="center">iPhone-style folders for your Mac's Dock.</p>
 
-### [Download for Mac](https://github.com/zaltaie/dock-buddy/releases/latest/download/Dock-Buddy.dmg)
+<p align="center">
+  <a href="https://github.com/zaltaie/dock-buddy/releases/latest/download/Dock-Buddy.dmg"><b>Download</b></a> ·
+  <a href="https://dock-buddy.pages.dev">Website</a> ·
+  <a href="Documentation/GUIDE.md">Guide</a> ·
+  <a href="https://github.com/zaltaie/dock-buddy/releases">Releases</a>
+</p>
 
-Free and open source. macOS 26 or later, Apple silicon and Intel. Notarized by Apple. Collects no data.
+<p align="center">Free and open source · macOS 26 or later · Apple silicon and Intel</p>
 
-![A Dock of 30 apps becomes 15 icons: Dock Buddy sorts the apps into folders by kind and leaves the most-used out, then you pick a look and click Apply](Documentation/media/demo.gif)
+<p align="center">
+  <img src="Documentation/media/demo.gif" width="720" alt="A Dock of 30 apps becomes 15 icons: Dock Buddy sorts the apps into folders by kind and leaves the most-used ones out">
+</p>
 
-## What you get
+## Features
 
-- **A tidy Dock in one click.** Dock Buddy sorts the apps already in your Dock into folders by kind and leaves your most-used apps out. Leave out any folder you like, pick a look, click Apply.
-- **Folders that open like an iPhone's.** Click one in the Dock and its apps open in a grid. The apps never move, so their updates keep working.
-- **Your folders in the menu bar.** Click Buddy from any app, or type a few letters and press Return.
-- **A look for every folder.** Glass, Paper, Graphite, five colors, or your own from a color pad.
-- **Nothing you can't undo.** Edit → Undo takes back any change. File → Restore Previous Dock puts your Dock back as it was.
-- **Private.** No account, no analytics, no ads. Your folders and settings stay on your Mac.
-
-## Set up in a minute
-
-1. [Download Dock Buddy](https://github.com/zaltaie/dock-buddy/releases/latest/download/Dock-Buddy.dmg) and open **Dock-Buddy.dmg**.
-2. Drag **Dock Buddy** onto **Applications**.
-
-   <img src="Documentation/DMG-window.png" width="480" alt="The Dock Buddy disk's window: drag Dock Buddy to Applications">
-
-3. Open Dock Buddy, choose your folders, and click **Apply**.
-
-Prefer to watch? [The setup video](https://github.com/zaltaie/dock-buddy/releases/download/v1.2/Dock-Buddy-Setup.mp4) is 47 seconds.
-
-## Make it yours
-
-- **Make a folder:** drag one app onto another in the Dock at the bottom of the window.
-- **Add or remove apps:** drag them in from Finder, or drag one back onto the Dock to take it out.
-- **Change a look:** click a folder's big icon.
-- **Choose where a folder lives:** the Dock, the menu bar, or both.
-
-Every feature, with shortcuts: [the guide](Documentation/GUIDE.md).
+- Sorts the apps already in your Dock into folders by kind, and leaves your most-used apps where they are
+- Folders open in the Dock as a grid, like on iPhone. Your apps never move, so their updates keep working
+- The same folders in the menu bar, with search
+- A look for each folder: Glass, Paper, Graphite, five colors, or your own
+- Edit → Undo takes back any change, and File → Restore Previous Dock puts your old Dock back
+- No account, no analytics, no ads. Nothing leaves your Mac
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="Documentation/Screenshot-dark.png">
-  <img src="Documentation/Screenshot-light.png" alt="Dock Buddy's window: a Work folder with its apps, and a big preview of the Dock with seven folders">
+  <source media="(prefers-color-scheme: dark)" srcset="Documentation/media/window-dark.png">
+  <img src="Documentation/media/window-light.png" alt="Dock Buddy's window: a folder with its apps, and a preview of the Dock with seven folders">
 </picture>
 
-## Uninstall
+## Install
 
-Delete each folder in Dock Buddy and its apps go back to your Dock. Then quit Dock Buddy and move it to the Trash.
+1. Download [Dock-Buddy.dmg](https://github.com/zaltaie/dock-buddy/releases/latest/download/Dock-Buddy.dmg) and drag Dock Buddy to Applications.
+2. Open it, choose your folders and click Apply.
 
-## Open source
+It's notarized by Apple and updates itself. There's a [47-second setup video](https://github.com/zaltaie/dock-buddy/releases/download/v1.2/Dock-Buddy-Setup.mp4) too.
 
-Dock Buddy is free software under the [GPL-3.0](LICENSE). It is written in Swift and SwiftUI, and all of it is here:
+To uninstall, delete each folder in Dock Buddy (its apps go back to your Dock), then move the app to the Trash.
+
+## Build
 
 ```sh
 git clone https://github.com/zaltaie/dock-buddy.git
@@ -58,6 +50,12 @@ cd dock-buddy
 ./build.sh --install
 ```
 
-How it works, the tests and the release steps are in [Documentation/DEVELOPING.md](Documentation/DEVELOPING.md). Found a bug or have an idea? [Open an issue](https://github.com/zaltaie/dock-buddy/issues).
+Swift and SwiftUI. The one dependency is [Sparkle](https://sparkle-project.org), for updates. How it works, the tests and releases: [DEVELOPING.md](Documentation/DEVELOPING.md).
 
-[Website](https://dock-buddy.pages.dev) · [Support](https://dock-buddy.pages.dev/support) · [Privacy](https://dock-buddy.pages.dev/privacy)
+## Contributing
+
+Bugs and ideas go in [Issues](https://github.com/zaltaie/dock-buddy/issues). Before a pull request, read [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## License
+
+[GPL-3.0](LICENSE) · [Privacy policy](https://dock-buddy.pages.dev/privacy)

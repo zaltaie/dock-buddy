@@ -18,7 +18,7 @@ func rgb(_ hex: UInt32, _ alpha: CGFloat = 1) -> CGColor {
             blue: CGFloat(hex & 0xFF) / 255, alpha: alpha)
 }
 
-// The icon's own colours (sampled from Documentation/AppIcon.png).
+// The icon's own colours (sampled from Documentation/media/icon.png).
 let cardBlue = rgb(0x5289F7), cardYellow = rgb(0xF7CB54), cardPink = rgb(0xEC5C8B)
 
 func render(scale: CGFloat, to url: URL) {

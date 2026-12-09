@@ -3,7 +3,7 @@
 
     python3 stills.py        writes work/dmg-still.png and work/menubar-still.png (3840 x 2160)
 
-dmg-still      the install window's art from Documentation/DMG-window.png, without Finder's
+dmg-still      the install window's art from Documentation/media/install.png, without Finder's
                frame (it was captured on a Mac in dark mode; the videos are light).
 menubar-still  work/menubar-open.png, a capture of the virtual display with the menu bar panel
                open, cut to the corner that matters. Every menu bar icon but Buddy's is painted
@@ -55,7 +55,7 @@ def card(picture, box, radius=44):
 
 
 def dmg_still():
-    window = Image.open(REPO / "Documentation" / "DMG-window.png").convert("RGB")
+    window = Image.open(REPO / "Documentation" / "media" / "install.png").convert("RGB")
     art = window.crop((23, 48, 683, 420))                 # the art between the title bar and the path bar
     # 660 px of capture shown about 1.4 times its size in the video: larger would look soft.
     x0, y0, x1, y1 = BAND

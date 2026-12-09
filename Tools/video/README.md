@@ -47,7 +47,7 @@ python3 compose.py demo.json && python3 compose.py demo.json --no-render \
 
 The `in` and `out` times in the timelines are seconds into a take. After a new take, read them off `work/a.marks` (each line is a clock time; subtract `first_frame_unix` in `work/a.mov.log`).
 
-Two scenes aren't made by the takes; `stills.py` builds both as cards. The install window is the art from `Documentation/DMG-window.png`. The menu bar panel is `work/menubar-open.png`, a capture of the virtual display with the panel open: it opens only with a real click on Buddy in the menu bar, so make that capture when nobody else is using the Mac. `stills.py` paints out every menu bar icon but Buddy's, and the capture itself stays out of git.
+Two scenes aren't made by the takes; `stills.py` builds both as cards. The install window is the art from `Documentation/media/install.png`. The menu bar panel is `work/menubar-open.png`, a capture of the virtual display with the panel open: it opens only with a real click on Buddy in the menu bar, so make that capture when nobody else is using the Mac. `stills.py` paints out every menu bar icon but Buddy's, and the capture itself stays out of git.
 
 ## Rules the takes keep
 
