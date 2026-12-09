@@ -38,7 +38,7 @@ jobs:
           missing=0
           for f in *.html; do
             for ref in $(grep -oE '(src|href|srcset)="/[^"#?]*"' "$f" | sed -E 's/^[a-z]+="//; s/"$//'); do
-              case "$ref" in /download|/issues|/github|/app-store|/support|/privacy|/) continue ;; esac
+              case "$ref" in /download|/download/intel|/issues|/github|/app-store|/support|/privacy|/) continue ;; esac
               [ -e ".${ref}" ] || { echo "::error file=website/public/$f::$ref is missing"; missing=1; }
             done
           done
